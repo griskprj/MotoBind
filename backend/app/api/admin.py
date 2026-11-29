@@ -170,9 +170,9 @@ def get_users():
     if search:
         query = query.filter(
             or_(
-                User.username.ilike(f"%{search}"),
-                User.email.ilike(f"%{search}"),
-                User.id.ilike(f"%{search}"),
+                User.username.ilike(f"%{search}%"),
+                User.email.ilike(f"%{search}%"),
+                cast(User.id, String).ilike(f"%{search}%"),
             )
         )
 
