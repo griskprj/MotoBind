@@ -134,112 +134,107 @@ class EmailService:
 
 
     @staticmethod
-    def send_bulk_email(app, recipients: list, subject: str, html_body: str, 
-                         sender: str = None) -> dict:
-        """
-        Отправка массовой рассылки асинхронно
-        """
-        if not recipients:
-            return {"success": False, "error": "Нет получателей"}
-
-        from app.models.user import User
-        with app.app_context():
-            subscribed_users = User.query.filter(
-                User.email.in_(recipients),
-                User.email_newsletter_enabled == True,
-                User.email_notifications_enabled == True
-            ).all()
-
-            subscribed_email = [u.email for u in subscribed_users]
-
-            if not subscribed_users:
-                return {
-                    "success": False,
-                    "error": "Нет подписанных пользователей",
-                    "total": len(recipients),
-                    "subscribed": 0
-                }
-        
+    def start_campaign(app, campaign_id: int, recipients: list[str], subject: str,
+                       html_body: str, include_unsubscribe: bool = False) -> None:
+        """Запускает отправку писем в отдельном потоке."""
         thread = Thread(
-            target=EmailService._send_bulk_email_thread,
-            args=(app, recipients, subject, html_body, sender)
+            target=EmailService._send_campaign_thread,
+            args=(app, campaign_id, recipients, subject, html_body, include_unsubscribe),
+            daemon=True,
         )
-        thread.daemon = True
         thread.start()
-        
-        return {
-            "success": True, 
-            "message": f"Рассылка запущена для {len(recipients)} получателей",
-            "total": len(recipients)
-        }
-    
+
     @staticmethod
-    def _send_bulk_email_thread(app, recipients: list, subject: str, html_body: str, 
-                                 sender: str = None):
-        """Фоновый поток для отправки писем с контекстом приложения"""
+    def _send_campaign_thread(app, campaign_id: int, recipients: list[str],
+                              subject: str, html_body: str,
+                              include_unsubscribe: bool = False) -> None:
+        """Отправляет каждое письмо ровно один раз и сохраняет прогресс."""
+        from datetime import datetime, timezone
+        from itsdangerous import URLSafeTimedSerializer
+        from app.models.email_campaign import EmailCampaign
+
         with app.app_context():
-            success_count = 0
-            failed_count = 0
+            campaign = db.session.get(EmailCampaign, campaign_id)
+            if campaign is None:
+                return
+
+            campaign.status = "sending"
+            campaign.started_at = datetime.now(timezone.utc)
+            db.session.commit()
+
+            serializer = URLSafeTimedSerializer(app.config["SECRET_KEY"])
             failed_emails = []
+            sent_count = 0
 
-            from itsdangerous import URLSafeTimedSerializer
-            serializer = URLSafeTimedSerializer(app.config['SECRET_KEY'])
+            try:
+                for index, email in enumerate(recipients, start=1):
+                    try:
+                        final_html = html_body
+                        if include_unsubscribe:
+                            token = serializer.dumps(email, salt="unsubscribe")
+                            unsubscribe_url = (
+                                f'{app.config.get("FRONTEND_URL", "").rstrip("/")}'
+                                f"/unsubscribe/{token}"
+                            )
+                            footer = f"""
+                            <div style="text-align:center;margin-top:30px;padding-top:20px;border-top:1px solid #eee;">
+                                <p style="color:#999;font-size:12px;">
+                                    Вы получили это письмо, потому что подписаны на рассылку MotoBind.
+                                    <br>
+                                    <a href="{unsubscribe_url}" style="color:#7c3aed;text-decoration:underline;">
+                                        Отписаться от рассылки
+                                    </a>
+                                </p>
+                            </div>
+                            """
+                            if "</body>" in final_html.lower():
+                                body_index = final_html.lower().rfind("</body>")
+                                final_html = final_html[:body_index] + footer + final_html[body_index:]
+                            else:
+                                final_html += footer
 
-            for i, email in enumerate(recipients):
-                try:
-                    token = serializer.dumps(email, salt='unsubscribe')
-                    unsubscribe_url = f"{app.config.get('FRONTEND_URL')}/unsubscribe/{token}"
+                        message = Message(
+                            subject=subject,
+                            recipients=[email],
+                            html=final_html,
+                            sender=app.config.get("MAIL_DEFAULT_SENDER"),
+                        )
+                        mail.send(message)
+                        sent_count += 1
+                    except Exception as error:
+                        app.logger.exception(
+                            "Email campaign %s failed for recipient %s: %s",
+                            campaign_id, email, error,
+                        )
+                        failed_emails.append(email)
 
-                    final_html = html_body.replace(
-                        '</body>',
-                        f'''
-                        <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
-                            <p style="color: #999; font-size: 12px;">
-                                Вы получили это письмо, потому что подписаны на рассылку MotoBind.
-                                <br>
-                                <a href="{unsubscribe_url}" style="color: #7c3aed; text-decoration: underline;">
-                                    Отписаться от рассылки
-                                </a>
-                            </p>
-                        </div>
-                        </body>
-                        '''
-                    )
+                    campaign.sent_count = sent_count
+                    campaign.failed_count = len(failed_emails)
+                    campaign.failed_emails = list(failed_emails)
+                    if index % 10 == 0:
+                        db.session.commit()
 
-                    msg = Message(
-                        subject=subject,
-                        recipients=[email],
-                        html=final_html,
-                        sender=sender or app.config.get('MAIL_DEFAULT_SENDER')
-                    )
-                    mail.send(msg)
-                    success_count += 1
-
-                except Exception as e:
-                    failed_count += 1
-                    failed_emails.append(email)
-            
-            for email in recipients:
-                try:
-                    msg = Message(
-                        subject=subject,
-                        recipients=[email],
-                        html=html_body,
-                        sender=sender or app.config.get('MAIL_DEFAULT_SENDER')
-                    )
-                    mail.send(msg)
-                    success_count += 1
-                    print(f"✅ Sent to {email}")
-                except Exception as e:
-                    failed_count += 1
-                    failed_emails.append(email)
-                    print(f"❌ Failed to send to {email}: {e}")
-            
-            print(f"Bulk email completed: {success_count} sent, {failed_count} failed")
-            
-            return {"success": success_count, "failed": failed_count, "failed_emails": failed_emails}
-
-
+                campaign.status = (
+                    "completed" if not failed_emails
+                    else "partial" if sent_count
+                    else "failed"
+                )
+                campaign.completed_at = datetime.now(timezone.utc)
+                campaign.sent_count = sent_count
+                campaign.failed_count = len(failed_emails)
+                campaign.failed_emails = list(failed_emails)
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                app.logger.exception("Email campaign %s crashed", campaign_id)
+                campaign = db.session.get(EmailCampaign, campaign_id)
+                if campaign is not None:
+                    campaign.status = "failed"
+                    campaign.sent_count = sent_count
+                    campaign.failed_count = len(failed_emails)
+                    campaign.failed_emails = list(failed_emails)
+                    campaign.completed_at = datetime.now(timezone.utc)
+                    db.session.commit()
 
     @staticmethod
     def can_send_reminder(user, reminder_type: str) -> bool:
