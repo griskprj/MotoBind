@@ -522,6 +522,15 @@ export function useApi() {
     getUsers: (params?: { page?: number; per_page?: number; search?: string; role?: string; status?: string }) =>
       request(() => baseFetch<AdminUsersResponse>('/admin/users', { query: params })),
 
+    getMailings: (params?: { page?: number; per_page?: number }) =>
+      request(() => baseFetch<{ mailings: { id: number; subject: string; target: string; status: string; total_count: number; sent_count: number; failed_count: number; skipped_count: number; created_by_email: string; created_at: string; started_at?: string | null; completed_at?: string | null; failed_emails?: string[] }[]; total: number; pages: number; current_page: number }>('/admin/mailings', { query: params })),
+
+    getMailing: (id: number | string) =>
+      request(() => baseFetch<{ mailing: { id: number; subject: string; target: string; status: string; total_count: number; sent_count: number; failed_count: number; skipped_count: number; created_by_email: string; created_at: string; started_at?: string | null; completed_at?: string | null; failed_emails?: string[] } & { recipient_emails: string[] } }>(`/admin/mailings/${id}`)),
+
+    createMailing: (payload: { subject: string; content: string; target: 'all' | 'active' | 'admins' | 'user'; user_id?: number }) =>
+      request(() => baseFetch<{ message: string; mailing: { id: number; subject: string; target: string; status: string; total_count: number; sent_count: number; failed_count: number; skipped_count: number; created_by_email: string; created_at: string; started_at?: string | null; completed_at?: string | null; failed_emails?: string[] } }>('/admin/mailings', { method: 'POST', body: payload })),
+
     getSlotPurchases: (params?: { page?: number; per_page?: number; search?: string; status?: string }) =>
       request(() => baseFetch<any>('/admin/slot-purchases', { query: params })),
 
