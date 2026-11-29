@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from flask import current_app
 from flask_mail import Mail, Message
 from threading import Thread
-from app.extensions import mail
+from app.extensions import db, mail
 
 class EmailService:
     """Сервис для работы с email"""
