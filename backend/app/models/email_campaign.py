@@ -28,11 +28,10 @@ class EmailCampaign(db.Model):
     started_at = db.Column(db.DateTime, nullable=True)
     completed_at = db.Column(db.DateTime, nullable=True)
 
-    def to_dict(self, include_recipients=False):
+    def to_dict(self, include_recipients=False, include_content=False):
         data = {
             "id": self.id,
             "subject": self.subject,
-            "content": self.content,
             "target": self.target,
             "status": self.status,
             "created_by_id": self.created_by_id,
@@ -46,6 +45,8 @@ class EmailCampaign(db.Model):
             "started_at": self.started_at.isoformat() if self.started_at else None,
             "completed_at": self.completed_at.isoformat() if self.completed_at else None,
         }
+        if include_content:
+            data["content"] = self.content
         if include_recipients:
             data["recipient_emails"] = self.recipient_emails or []
         return data
