@@ -148,4 +148,9 @@ def create_app(config_override=None):
     )
     app.register_blueprint(maintenance_events, url_prefix="/api/maintenance/events")
 
+    # Таблица истории рассылок добавляется отдельно: существующие таблицы не изменяются.
+    from app.models.email_campaign import EmailCampaign
+    with app.app_context():
+        EmailCampaign.__table__.create(bind=db.engine, checkfirst=True)
+
     return app
