@@ -579,7 +579,7 @@ def get_mailing(mailing_id):
     mailing = db.session.get(EmailCampaign, mailing_id)
     if mailing is None:
         raise NotFoundError("Рассылка не найдена")
-    return jsonify({"mailing": mailing.to_dict(include_recipients=True)}), 200
+    return jsonify({"mailing": mailing.to_dict(include_recipients=True, include_content=True)}), 200
 
 
 def _create_mailing_response():
@@ -642,10 +642,12 @@ def _create_mailing_response():
     db.session.add(campaign)
     db.session.commit()
 
+    from html import escape
+
     html_body = f"""
     <!doctype html>
     <html>
-    <head><meta charset="utf-8"><title>{subject}</title></head>
+    <head><meta charset="utf-8"><title>{escape(subject)}</title></head>
     <body style="margin:0;padding:24px;background:#f5f5f5;font-family:Arial,sans-serif;">
       <div style="max-width:640px;margin:0 auto;padding:32px;background:#fff;border-radius:12px;">
         <div style="margin-bottom:24px;text-align:center;color:#7c3aed;font-size:24px;font-weight:700;">MotoBind</div>
