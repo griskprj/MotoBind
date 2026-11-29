@@ -4,6 +4,7 @@ from app.models.business_client import BusinessClient
 from app.models.business_client_vehicle import BusinessClientVehicle
 from app.models.course import Course
 from app.models.diagnostic_report import DiagnosticReport
+from app.models.email_campaign import EmailCampaign
 from app.models.lesson import Lesson
 from app.models.maintenance import Maintenance
 from app.models.maintenance_event import MaintenanceEvent, MaintenanceWork
@@ -52,6 +53,7 @@ __all__ = [
     "SlotPurchase",
     "SlotAdjustment",
     "DiagnosticReport",
+    "EmailCampaign",
     "Lesson",
     "Course",
     "Article",
