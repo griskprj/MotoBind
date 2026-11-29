@@ -4,6 +4,7 @@ from app.decorators import admin_required
 from app.exceptions import ConflictError, NotFoundError, ValidationError
 from app.extensions import db
 from app.models.manual import Manual
+from app.models.email_campaign import EmailCampaign
 from app.models.motorcycle import Motorcycle
 from app.models.post_report import PostReport
 from app.models.slot_adjustment import SlotAdjustment
@@ -552,77 +553,130 @@ def admin_delete_motorcycle(moto_id):
     return jsonify({"message": "Мотоцикл успешно удален"}), 200
 
 
-@admin.route("/send-newsletter", methods=["POST"])
+@admin.route("/mailings", methods=["GET"])
 @jwt_required()
 @admin_required
-def send_newsletter():
-    """
-    Отправка рассылки только подписанным пользователям
-    """
-    data = request.get_json(silent=True)
-    if not data:
-        raise ValidationError("Нет данных")
+def get_mailings():
+    """История рассылок и личных писем."""
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(50, max(1, request.args.get("per_page", 20, type=int)))
+    query = EmailCampaign.query.order_by(EmailCampaign.created_at.desc())
+    paginated = query.paginate(page=page, per_page=per_page, error_out=False)
+    return jsonify({
+        "mailings": [item.to_dict() for item in paginated.items],
+        "total": paginated.total,
+        "pages": paginated.pages,
+        "current_page": paginated.page,
+        "per_page": paginated.per_page,
+    }), 200
 
-    subject = data.get("subject")
-    content = data.get("content")
-    target = data.get("target", "all")
+
+@admin.route("/mailings/<int:mailing_id>", methods=["GET"])
+@jwt_required()
+@admin_required
+def get_mailing(mailing_id):
+    """Подробности отдельной рассылки."""
+    mailing = db.session.get(EmailCampaign, mailing_id)
+    if mailing is None:
+        raise NotFoundError("Рассылка не найдена")
+    return jsonify({"mailing": mailing.to_dict(include_recipients=True)}), 200
+
+
+def _create_mailing_response():
+    data = request.get_json(silent=True) or {}
+    subject = str(data.get("subject", "")).strip()
+    content = str(data.get("content", "")).strip()
+    target = str(data.get("target", "all")).strip()
+    user_id = data.get("user_id")
 
     if not subject or not content:
         raise ValidationError("Тема и содержание обязательны")
+    if len(subject) > 255:
+        raise ValidationError("Тема не должна превышать 255 символов")
+    if len(content) > 100000:
+        raise ValidationError("Содержание письма слишком большое")
+    if target not in {"all", "active", "admins", "user"}:
+        raise ValidationError("Неизвестная целевая аудитория")
 
-    query = User.query.filter(User.email.isnot(None))
+    if target == "user":
+        if not isinstance(user_id, int) or isinstance(user_id, bool):
+            raise ValidationError("Выберите пользователя")
+        user = db.session.get(User, user_id)
+        if user is None:
+            raise NotFoundError("Пользователь не найден")
+        if not EmailService.can_send_email(user, "notification"):
+            raise ValidationError("У пользователя отключены email-уведомления")
+        users = [user]
+        include_unsubscribe = False
+    else:
+        query = User.query.filter(User.email.isnot(None))
+        if target == "active":
+            query = query.filter(User.status == "active")
+        elif target == "admins":
+            query = query.filter(User.role == "admin")
 
-    if target == "active":
-        query = query.filter(User.status == "active")
-    elif target == "admins":
-        query = query.filter(User.role == "admin")
+        candidates = query.all()
+        users = [
+            user for user in candidates
+            if EmailService.can_send_email(user, "newsletter")
+        ]
+        include_unsubscribe = True
 
-    users = query.all()
-    if not users:
-        raise ValidationError("Нет получателей")
+    recipients = list(dict.fromkeys(user.email.strip() for user in users if user.email and user.email.strip()))
+    if not recipients:
+        raise ValidationError("Нет получателей с разрешённой отправкой email")
 
-    emails = [user.email for user in users if user.email]
+    admin_id = int(get_jwt_identity())
+    admin_user = db.session.get(User, admin_id)
+    campaign = EmailCampaign(
+        subject=subject,
+        content=content,
+        target=target,
+        status="queued",
+        created_by_id=admin_id,
+        created_by_email=admin_user.email if admin_user else "",
+        recipient_emails=recipients,
+        total_count=len(recipients),
+        skipped_count=(len(candidates) - len(recipients)) if target != "user" else 0,
+    )
+    db.session.add(campaign)
+    db.session.commit()
 
     html_body = f"""
+    <!doctype html>
     <html>
-    <head>
-        <style>
-            body {{ font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px; }}
-            .container {{ max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }}
-            .header {{ text-align: center; margin-bottom: 20px; }}
-            .header h1 {{ color: #7c3aed; margin: 0; }}
-            .content {{ font-size: 15px; line-height: 1.6; color: #333; }}
-            .footer {{ text-align: center; color: #888; font-size: 12px; margin-top: 20px; border-top: 1px solid #eee; padding-top: 20px; }}
-            .unsubscribe {{ color: #7c3aed; text-decoration: none; }}
-        </style>
-    </head>
-    <body>
-        <div class="container">
-            <div class="header">
-                <h1>🏍️ MotoBind</h1>
-            </div>
-            <div class="content">
-                {content}
-            </div>
-        </div>
+    <head><meta charset="utf-8"><title>{subject}</title></head>
+    <body style="margin:0;padding:24px;background:#f5f5f5;font-family:Arial,sans-serif;">
+      <div style="max-width:640px;margin:0 auto;padding:32px;background:#fff;border-radius:12px;">
+        <div style="margin-bottom:24px;text-align:center;color:#7c3aed;font-size:24px;font-weight:700;">MotoBind</div>
+        <div style="font-size:15px;line-height:1.7;color:#333;">{content}</div>
+      </div>
     </body>
     </html>
     """
 
     app = current_app._get_current_object()
-    result = EmailService.send_bulk_email(app, emails, subject, html_body)
-
-    return (
-        jsonify(
-            {
-                "message": "Рассылка запущена",
-                "total": len(emails),
-                "target": target,
-                "result": result,
-            }
-        ),
-        200,
+    EmailService.start_campaign(
+        app=app,
+        campaign_id=campaign.id,
+        recipients=recipients,
+        subject=subject,
+        html_body=html_body,
+        include_unsubscribe=include_unsubscribe,
     )
+    return jsonify({
+        "message": "Отправка запущена",
+        "mailing": campaign.to_dict(include_recipients=True),
+    }), 202
+
+
+@admin.route("/mailings", methods=["POST"])
+@admin.route("/send-newsletter", methods=["POST"])
+@jwt_required()
+@admin_required
+def create_mailing():
+    """Создание личного письма или массовой рассылки."""
+    return _create_mailing_response()
 
 
 @admin.route("/reports", methods=["GET"])
