@@ -130,7 +130,7 @@ async function onSubmit() {
   gap: var(--space-4);
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
-  line-height: var(--leading-relaxed);
+  line-height: 1.5;
   text-align: center;
 }
 
@@ -140,7 +140,7 @@ async function onSubmit() {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: var(--color-brand-soft);
+  background: var(--color-surface-secondary);
   color: var(--color-brand);
   font-size: 22px;
 }
