@@ -83,7 +83,7 @@ async function onSubmit() {
       ]" />
     </div>
 
-    <BaseTextarea v-model="form.short_description" label="Краткое описание" />
+    <BaseTextarea v-model="form.short_description" :maxlength="256" label="Краткое описание" />
 
     <!-- Теги -->
     <div class="tags-section">
