@@ -63,9 +63,7 @@ const html = computed(() => {
   formulas.forEach((formula, index) => {
     const token = `${tokenPrefix}${index}END`
     const safeSource = escapeHtml(formula.source)
-    const wrapper = formula.display
-      ? `<div class="math-source">${safeSource}</div>`
-      : `<span class="math-source">${safeSource}</span>`
+    const wrapper = `<span class="math-source">${safeSource}</span>`
     rendered = rendered.replace(token, wrapper)
   })
 
