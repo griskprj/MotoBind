@@ -65,7 +65,8 @@ async function createPost() {
     newContent.value = ''
     imageFile.value = null
     toast.success('Пост опубликован!')
-    await loadPosts(1) // Новый пост находится в начале ленты
+    if (page.value !== 1) page.value = 1
+    else await loadPosts(1) // Новый пост находится в начале ленты
   } catch (e) {
     toast.error('Ошибка публикации')
   } finally {
@@ -182,7 +183,6 @@ async function toggleLike(post: Post) {
     </div>
 
     <BasePagination
-      v-if="!pending"
       v-model="page"
       :total-pages="totalPages"
       :total-items="totalPosts"
