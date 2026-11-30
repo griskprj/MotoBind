@@ -58,6 +58,26 @@ export function useApi() {
           body: payload,
         }),
       ),
+    forgotPassword: (email: string) =>
+      request(() =>
+        $fetch<{ message: string }>('/api/auth/forgot-password', {
+          method: 'POST',
+          body: { email },
+        }),
+      ),
+    checkResetToken: (token: string) =>
+      request(() =>
+        $fetch<{ valid: boolean; email?: string | null }>(
+          `/api/auth/check-reset-token/${encodeURIComponent(token)}`,
+        ),
+      ),
+    resetPassword: (payload: { token: string; new_password: string }) =>
+      request(() =>
+        $fetch<{ message: string }>('/api/auth/reset-password', {
+          method: 'POST',
+          body: payload,
+        }),
+      ),
     me: () => request(() => baseFetch<User>('/auth/me')),
     logout: () => request(() => $fetch<{ message: string }>('/api/auth/logout', { method: 'POST', credentials: 'include' })),
   }
