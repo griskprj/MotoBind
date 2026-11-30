@@ -95,13 +95,11 @@ class User(db.Model):
         "PostLike",
         back_populates="user",
         cascade="all, delete-orphan",
-        passive_deletes=True,
     )
     post_comments = db.relationship(
         "PostComment",
         back_populates="user",
         cascade="all, delete-orphan",
-        passive_deletes=True,
     )
 
     business_account = db.relationship(
