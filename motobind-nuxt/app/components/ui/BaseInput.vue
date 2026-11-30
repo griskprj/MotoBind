@@ -14,6 +14,7 @@ interface Props {
   id?: string
   inputmode?: 'text' | 'numeric' | 'decimal' | 'tel' | 'email' | 'url' | 'search'
   autofocus?: boolean
+  showPasswordToggle?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -22,6 +23,7 @@ const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   readonly: false,
   required: false,
+  showPasswordToggle: false,
 })
 
 const emit = defineEmits<{
@@ -32,6 +34,12 @@ const emit = defineEmits<{
 
 const inputId = useId()
 const id = computed(() => props.id ?? inputId)
+const passwordVisible = ref(false)
+const inputType = computed(() =>
+  props.showPasswordToggle && props.type === 'password' && passwordVisible.value
+    ? 'text'
+    : props.type,
+)
 
 function onInput(event: Event) {
   const target = event.target as HTMLInputElement
@@ -55,30 +63,46 @@ function onInput(event: Event) {
       <span v-if="required" class="field__required" aria-hidden="true">*</span>
     </label>
 
-    <input
-      :id="id"
-      :type="type"
-      :name="name"
-      :value="modelValue"
-      :placeholder="placeholder"
-      :disabled="disabled"
-      :readonly="readonly"
-      :required="required"
-      :autocomplete="autocomplete"
-      :inputmode="inputmode"
-      :autofocus="autofocus"
-      class="field__input"
-      :class="{ 'field__input--error': !!error }"
-      :aria-invalid="!!error || undefined"
-      :aria-describedby="
-        [error ? `${id}-error` : null, hint ? `${id}-hint` : null]
-          .filter(Boolean)
-          .join(' ') || undefined
-      "
-      @input="onInput"
-      @blur="emit('blur', $event)"
-      @focus="emit('focus', $event)"
-    />
+    <div class="field__control">
+      <input
+        :id="id"
+        :type="inputType"
+        :name="name"
+        :value="modelValue"
+        :placeholder="placeholder"
+        :disabled="disabled"
+        :readonly="readonly"
+        :required="required"
+        :autocomplete="autocomplete"
+        :inputmode="inputmode"
+        :autofocus="autofocus"
+        class="field__input"
+        :class="{
+          'field__input--error': !!error,
+          'field__input--with-toggle': showPasswordToggle && type === 'password',
+        }"
+        :aria-invalid="!!error || undefined"
+        :aria-describedby="
+          [error ? `${id}-error` : null, hint ? `${id}-hint` : null]
+            .filter(Boolean)
+            .join(' ') || undefined
+        "
+        @input="onInput"
+        @blur="emit('blur', $event)"
+        @focus="emit('focus', $event)"
+      />
+      <button
+        v-if="showPasswordToggle && type === 'password'"
+        type="button"
+        class="field__password-toggle"
+        :disabled="disabled"
+        :aria-label="passwordVisible ? 'Скрыть пароль' : 'Показать пароль'"
+        :aria-pressed="passwordVisible"
+        @click="passwordVisible = !passwordVisible"
+      >
+        <i :class="passwordVisible ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'" aria-hidden="true"></i>
+      </button>
+    </div>
 
     <p v-if="error && typeof error === 'string'" :id="`${id}-error`" class="field__error" role="alert">
       {{ error }}
@@ -108,6 +132,11 @@ function onInput(event: Event) {
 .field__required {
   color: var(--color-danger);
   margin-left: 2px;
+}
+
+.field__control {
+  position: relative;
+  width: 100%;
 }
 
 .field__input {
@@ -171,6 +200,44 @@ function onInput(event: Event) {
 
   @include md-up {
     min-height: 44px;
+  }
+}
+
+.field__input--with-toggle {
+  padding-right: 44px;
+}
+
+.field__password-toggle {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+
+  &:hover:not(:disabled) {
+    color: var(--color-text);
+    background: var(--color-surface-secondary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
   }
 }
 
