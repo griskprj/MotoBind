@@ -1,4 +1,4 @@
-import { forwardApiError } from '../../../../utils/forwardApiError'
+import { forwardApiError } from '../../../utils/forwardApiError'
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token')
