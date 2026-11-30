@@ -96,6 +96,7 @@ async function onSubmit() {
         <BaseInput
           v-model="form.password"
           type="password"
+          :show-password-toggle="true"
           label="Пароль"
           placeholder="••••••••"
           autocomplete="new-password"
@@ -106,6 +107,7 @@ async function onSubmit() {
         <BaseInput
           v-model="form.confirmPassword"
           type="password"
+          :show-password-toggle="true"
           label="Повторите пароль"
           placeholder="••••••••"
           required
