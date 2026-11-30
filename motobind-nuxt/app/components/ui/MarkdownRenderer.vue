@@ -24,16 +24,52 @@ let mathRendererPromise: Promise<void> | null = null
 
 marked.setOptions({ breaks: true, gfm: true })
 
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 const html = computed(() => {
   if (!props.content) return ''
 
-  // Поддерживаем блочные формулы, обёрнутые в отдельные строки [ и ].
-  const normalizedContent = props.content.replace(
-    /^\s*\[\s*\r?\n([\s\S]*?)\r?\n\s*\]\s*$/gm,
-    (_match, formula: string) => `$$\n${formula}\n$$`,
-  )
+  // Сначала изымаем LaTeX из Markdown. Иначе marked может удалить
+  // обратные слеши в \[...\] и \\(...\\), сломав разделители.
+  const formulas: Array<{ source: string; display: boolean }> = []
+  const tokenPrefix = 'MOTOBINDLATEXTOKEN'
+  let source = props.content
 
-  return marked.parse(normalizedContent) as string
+  const protect = (pattern: RegExp, display: boolean) => {
+    source = source.replace(pattern, (match) => {
+      const token = `${tokenPrefix}${formulas.length}END`
+      formulas.push({ source: match, display })
+      return token
+    })
+  }
+
+  // Блочные формулы обрабатываем раньше строчных.
+  protect(/\\\\\[[\s\S]*?\\\\\]/g, true)
+  protect(/\$\$[\s\S]*?\$\$/g, true)
+  protect(/\\\\\([\s\S]*?\\\\\)/g, false)
+  protect(/(?<!\\\\)\$(?!\$)(?:\\\\.|[^$\n])*?\$/g, false)
+
+  let rendered = marked.parse(source) as string
+
+  // Возвращаем формулы уже после Markdown-парсинга, сохраняя исходные
+  // LaTeX-разделители и экранируя HTML внутри формул.
+  formulas.forEach((formula, index) => {
+    const token = `${tokenPrefix}${index}END`
+    const safeSource = escapeHtml(formula.source)
+    const wrapper = formula.display
+      ? `<div class="math-source">${safeSource}</div>`
+      : `<span class="math-source">${safeSource}</span>`
+    rendered = rendered.replace(token, wrapper)
+  })
+
+  return rendered
 })
 
 function loadScript(src: string): Promise<void> {
@@ -86,14 +122,14 @@ async function renderMath() {
     window.renderMathInElement(markdownRoot.value, {
       delimiters: [
         { left: '$$', right: '$$', display: true },
-        { left: '\\[', right: '\\]', display: true },
+        { left: '\\\\[', right: '\\\\]', display: true },
         { left: '$', right: '$', display: false },
-        { left: '\\(', right: '\\)', display: false },
+        { left: '\\\\(', right: '\\\\)', display: false },
       ],
       throwOnError: false,
     })
-  } catch {
-    // Обычный текст статьи остаётся доступен, если CDN временно недоступен.
+  } catch (error) {
+    console.error('[MarkdownRenderer] Ошибка рендеринга формул:', error)
   }
 }
 
@@ -117,6 +153,7 @@ watch(html, async () => {
   :deep(code) { background: var(--color-surface-secondary); padding: 2px 6px; border-radius: var(--radius-sm); font-family: var(--font-mono); }
   :deep(pre) { background: var(--color-surface-secondary); padding: 12px 16px; border-radius: var(--radius-md); overflow-x: auto; }
   :deep(img) { max-width: 100%; border-radius: var(--radius-md); margin: 0.5em 0; }
+  :deep(.math-source) { white-space: normal; }
   :deep(.katex-display) { overflow-x: auto; overflow-y: hidden; padding: 0.35em 0; margin: 1em 0; }
   :deep(.katex) { font-size: 1.08em; }
 }
