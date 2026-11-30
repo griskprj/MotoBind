@@ -75,6 +75,7 @@ async function onSubmit() {
         <BaseInput
           v-model="form.password"
           type="password"
+          :show-password-toggle="true"
           label="Пароль"
           placeholder="••••••••"
           autocomplete="current-password"
@@ -82,10 +83,15 @@ async function onSubmit() {
           :error="errors.password"
         />
 
-        <BaseCheckbox
-          v-model="form.rememberMe"
-          label="Запомнить меня"
-        />
+        <div class="auth-form-options">
+          <BaseCheckbox
+            v-model="form.rememberMe"
+            label="Запомнить меня"
+          />
+          <NuxtLink to="/forgot-password" class="auth-link auth-recovery-link">
+            Забыли пароль?
+          </NuxtLink>
+        </div>
 
         <p v-if="errors._form" class="auth-form-error" role="alert">
           {{ errors._form }}
@@ -146,6 +152,18 @@ async function onSubmit() {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.auth-form-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.auth-recovery-link {
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
 .auth-form-error {
