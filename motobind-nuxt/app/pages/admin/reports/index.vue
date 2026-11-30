@@ -181,15 +181,7 @@ const statusConfig = {
     </div>
 
     <!-- Пагинация -->
-    <div v-if="totalPages > 1" class="pagination">
-      <BaseButton variant="secondary" :disabled="page <= 1" @click="page--">
-        <i class="fa-solid fa-chevron-left"></i>
-      </BaseButton>
-      <span>Страница {{ page }} из {{ totalPages }}</span>
-      <BaseButton variant="secondary" :disabled="page >= totalPages" @click="page++">
-        <i class="fa-solid fa-chevron-right"></i>
-      </BaseButton>
-    </div>
+    <BasePagination v-model="page" :total-pages="totalPages" />
 
     <!-- Модалка рассмотрения -->
     <BaseModal v-if="resolvingReport" title="Рассмотреть жалобу" @close="resolvingReport = null">
@@ -278,7 +270,7 @@ const statusConfig = {
 
 .loading { display: flex; flex-direction: column; gap: var(--space-3); }
 .empty { padding: var(--space-8); text-align: center; color: var(--color-text-secondary); background: var(--color-surface-secondary); border-radius: var(--radius-md); }
-.pagination { display: flex; justify-content: center; align-items: center; gap: var(--space-3); }
+
 
 /* Модалка */
 .resolve-form { display: flex; flex-direction: column; gap: var(--space-4); }
