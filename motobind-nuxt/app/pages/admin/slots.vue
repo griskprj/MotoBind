@@ -110,7 +110,7 @@ const statusLabel: Record<string, string> = { pending: 'Ожидает опла�
       </div>
     </BaseCard>
 
-    <div v-if="data?.pages > 1" class="pagination"><BaseButton variant="secondary" :disabled="page <= 1" @click="page--">Назад</BaseButton><span>Страница {{ data.current_page }} из {{ data.pages }}</span><BaseButton variant="secondary" :disabled="page >= data.pages" @click="page++">Дальше</BaseButton></div>
+    <BasePagination v-if="data" v-model="page" :total-pages="data.pages" :disabled="pending" />
 
     <BaseCard padding="lg">
       <h2>Последние подарочные места</h2>
@@ -139,7 +139,7 @@ th { color: var(--color-text-secondary); white-space: nowrap; }
 .empty { padding: var(--space-5); color: var(--color-text-secondary); }
 .refund-row td { background: var(--color-surface-secondary); }
 .refund-row p { margin-bottom: var(--space-3); }
-.pagination { display: flex; align-items: center; justify-content: center; gap: var(--space-4); }
+
 .audit-list { list-style: none; padding: 0; display: grid; gap: var(--space-3); }
 .audit-list li { padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-border); }
 .audit-list small { display: block; margin-top: 4px; }
