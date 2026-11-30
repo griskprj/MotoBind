@@ -51,10 +51,10 @@ const html = computed(() => {
   }
 
   // Блочные формулы обрабатываем раньше строчных.
-  protect(/\\\\\[[\s\S]*?\\\\\]/g, true)
-  protect(/\$\$[\s\S]*?\$\$/g, true)
-  protect(/\\\\\([\s\S]*?\\\\\)/g, false)
-  protect(/(?<!\\\\)\$(?!\$)(?:\\\\.|[^$\n])*?\$/g, false)
+  protect(/\\\[[\s\S]*?\\\]/g, true)
+  protect(/\\\[[\s\S]*?\\\]/g, true)
+  protect(/\\\([\s\S]*?\\\)/g, false)
+  protect(/(?<!\\)\$(?!\$)(?:\\.|[^$\n])*?\$/g, false)
 
   let rendered = marked.parse(source) as string
 
