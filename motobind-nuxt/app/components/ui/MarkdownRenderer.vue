@@ -1,23 +1,106 @@
 <template>
-  <div class="markdown-body" v-html="html" />
+  <div ref="markdownRoot" class="markdown-body" v-html="html" />
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { marked } from 'marked'
 
-const props = defineProps<{
-  content: string
-}>()
+declare global {
+  interface Window {
+    renderMathInElement?: (
+      element: HTMLElement,
+      options?: {
+        delimiters?: Array<{ left: string; right: string; display: boolean }>
+        throwOnError?: boolean
+      },
+    ) => void
+  }
+}
 
-marked.setOptions({
-  breaks: true,
-  gfm: true,
-})
+const props = defineProps<{ content: string }>()
+const markdownRoot = ref<HTMLElement | null>(null)
+let mathRendererPromise: Promise<void> | null = null
+
+marked.setOptions({ breaks: true, gfm: true })
 
 const html = computed(() => {
   if (!props.content) return ''
-  return marked.parse(props.content) as string
+
+  // Поддерживаем блочные формулы, обёрнутые в отдельные строки [ и ].
+  const normalizedContent = props.content.replace(
+    /^\s*\[\s*\r?\n([\s\S]*?)\r?\n\s*\]\s*$/gm,
+    (_match, formula: string) => `$$\n${formula}\n$$`,
+  )
+
+  return marked.parse(normalizedContent) as string
+})
+
+function loadScript(src: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`)
+    if (existing?.dataset.loaded === 'true') return resolve()
+
+    const script = existing || document.createElement('script')
+    script.src = src
+    script.async = true
+    script.onload = () => {
+      script.dataset.loaded = 'true'
+      resolve()
+    }
+    script.onerror = () => reject(new Error(`Не удалось загрузить ${src}`))
+    if (!existing) document.head.appendChild(script)
+  })
+}
+
+async function ensureMathRenderer() {
+  if (!mathRendererPromise) {
+    mathRendererPromise = (async () => {
+      const cssHref = 'https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css'
+      if (!document.querySelector(`link[href="${cssHref}"]`)) {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = cssHref
+        document.head.appendChild(link)
+      }
+
+      await loadScript('https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js')
+      await loadScript('https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js')
+    })().catch((error) => {
+      mathRendererPromise = null
+      console.error('[MarkdownRenderer] Не удалось загрузить KaTeX:', error)
+      throw error
+    })
+  }
+  return mathRendererPromise
+}
+
+async function renderMath() {
+  if (!import.meta.client || !markdownRoot.value) return
+
+  try {
+    await ensureMathRenderer()
+    await nextTick()
+    if (!markdownRoot.value || !window.renderMathInElement) return
+
+    window.renderMathInElement(markdownRoot.value, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '\\\\[', right: '\\\\]', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\\\(', right: '\\\\)', display: false },
+      ],
+      throwOnError: false,
+    })
+  } catch {
+    // Обычный текст статьи остаётся доступен, если CDN временно недоступен.
+  }
+}
+
+onMounted(renderMath)
+watch(html, async () => {
+  await nextTick()
+  await renderMath()
 })
 </script>
 
@@ -34,5 +117,7 @@ const html = computed(() => {
   :deep(code) { background: var(--color-surface-secondary); padding: 2px 6px; border-radius: var(--radius-sm); font-family: var(--font-mono); }
   :deep(pre) { background: var(--color-surface-secondary); padding: 12px 16px; border-radius: var(--radius-md); overflow-x: auto; }
   :deep(img) { max-width: 100%; border-radius: var(--radius-md); margin: 0.5em 0; }
+  :deep(.katex-display) { overflow-x: auto; overflow-y: hidden; padding: 0.35em 0; margin: 1em 0; }
+  :deep(.katex) { font-size: 1.08em; }
 }
 </style>
