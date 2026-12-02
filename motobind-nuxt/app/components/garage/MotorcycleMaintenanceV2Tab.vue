@@ -107,16 +107,19 @@ function resetForm() {
 async function load() {
   loading.value = true
   try {
-    const [items, componentResult] = await Promise.all([
-      api.maintenanceV2.list(props.motorcycle.id),
-      api.components.list(props.motorcycle.id),
-    ])
-    records.value = items
-    components.value = componentResult.components.filter(c => c.is_active)
+    records.value = await api.maintenanceV2.list(props.motorcycle.id)
   } catch (error: any) {
     toast.error(error?.data?.message || error?.message || 'Не удалось загрузить обслуживание')
   } finally {
     loading.value = false
+  }
+}
+async function loadComponents() {
+  try {
+    const result = await api.components.list(props.motorcycle.id)
+    components.value = result.components.filter(component => component.is_active)
+  } catch (error: any) {
+    toast.error(error?.data?.message || error?.message || 'Не удалось загрузить компоненты')
   }
 }
 function openEdit(record: MaintenanceRecord) {
@@ -261,7 +264,7 @@ watch(() => props.initialComponentId, (componentId) => {
   showCreate.value = true
 }, { immediate: true })
 
-onMounted(load)
+onMounted(() => {\n  void load()\n  void loadComponents()\n})\n\nwatch(() => props.motorcycle.id, () => {\n  void load()\n  void loadComponents()\n})
 </script>
 
 <template>
