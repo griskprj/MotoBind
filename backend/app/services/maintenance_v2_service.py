@@ -266,8 +266,8 @@ class MaintenanceV2Service:
     @classmethod
     def update(cls, user_id, record_id, payload):
         record = cls._get_record(user_id, record_id)
-        if record.status in (MaintenanceRecordStatus.COMPLETED, MaintenanceRecordStatus.CANCELLED):
-            raise ValidationError("Завершённое или отменённое обслуживание нельзя редактировать")
+        if record.status != MaintenanceRecordStatus.PLANNED:
+            raise ValidationError("Можно редактировать только запланированное обслуживание")
 
         if "title" in payload:
             title = (payload["title"] or "").strip()
@@ -286,12 +286,51 @@ class MaintenanceV2Service:
             items = payload["works"] or []
             if not items:
                 raise ValidationError("Обслуживание должно содержать хотя бы одну работу")
-            existing_components = {w.component_id for w in record.works if w.component_id}
-            for work in list(record.works):
-                db.session.delete(work)
-            db.session.flush()
+            existing = {work.id: work for work in record.works}
+            retained_ids = set()
             for item in items:
-                cls._add_work(record, item)
+                work_id = item.get("id")
+                if work_id is None:
+                    cls._add_work(record, item)
+                    continue
+                work = existing.get(work_id)
+                if work is None:
+                    raise ValidationError("Работа не принадлежит этому обслуживанию")
+                retained_ids.add(work_id)
+                component = cls._resolve_component(record.motorcycle_id, item.get("component_id"))
+                title = (item.get("title") or "").strip()
+                if not title:
+                    raise ValidationError("У каждой работы должно быть название")
+                kind = item.get("kind") or MaintenanceWorkKind.OTHER
+                if kind not in MaintenanceWorkKind.ALL:
+                    raise ValidationError("Недопустимый тип работы")
+                mode = item.get("schedule_mode") or MaintenanceScheduleMode.INHERIT
+                if mode not in MaintenanceScheduleMode.ALL:
+                    raise ValidationError("Недопустимый режим срока")
+                work.component_id = component.id if component else None
+                work.title = title
+                work.category = item.get("category") or "other"
+                work.kind = kind
+                work.schedule_mode = mode
+                work.planned_date = (
+                    record.planned_date if mode == MaintenanceScheduleMode.INHERIT
+                    else cls._parse_date(item.get("planned_date"), "работы")
+                )
+                work.planned_mileage = (
+                    record.planned_mileage if mode == MaintenanceScheduleMode.INHERIT
+                    else item.get("planned_mileage")
+                )
+                cls._validate_mileage(work.planned_mileage, "Плановый пробег")
+                work.repeat_enabled = bool(item.get("repeat_enabled", False))
+                work.repeat_interval_km = item.get("repeat_interval_km")
+                work.repeat_interval_days = item.get("repeat_interval_days")
+                if work.repeat_enabled and not work.repeat_interval_km and not work.repeat_interval_days:
+                    raise ValidationError("Для повторения укажите интервал по пробегу или времени")
+                work.cost = item.get("cost", 0) or 0
+                work.note = item.get("note")
+            for work_id, work in existing.items():
+                if work_id not in retained_ids:
+                    db.session.delete(work)
             record.total_cost = sum(work.cost or 0 for work in record.works)
         else:
             for work in record.works:
