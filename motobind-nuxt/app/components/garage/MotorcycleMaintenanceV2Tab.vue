@@ -432,7 +432,11 @@ watch(() => props.motorcycle.id, () => {
         <article v-for="record in plannedRecords" :key="record.id" class="record-card">
           <div class="record-head">
             <div><h4>{{ record.title }}</h4><span class="status" :class="recordStatusClass(record)">{{ recordStatusLabel(record) }}</span></div>
-            <div class="record-actions"><button class="text-action" @click="openEdit(record)">Изменить</button><button class="text-action danger" @click="cancelRecord(record)">Отменить</button><button class="text-action danger" @click="deleteRecord(record)">Удалить</button></div>
+            <div class="record-actions icon-actions">
+              <button type="button" class="icon-action" title="Изменить обслуживание" aria-label="Изменить обслуживание" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" class="icon-action" title="Отменить обслуживание" aria-label="Отменить обслуживание" @click="cancelRecord(record)"><i class="fa-solid fa-ban"></i></button>
+              <button type="button" class="icon-action danger" title="Удалить обслуживание" aria-label="Удалить обслуживание" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
+            </div>
           </div>
           <div class="record-meta">
             <span v-if="record.planned_date"><i class="fa-regular fa-calendar"></i> {{ formatDate(record.planned_date) }}</span>
@@ -467,7 +471,7 @@ watch(() => props.motorcycle.id, () => {
         <div class="section-head"><h3>История</h3><span>{{ completedRecords.length }}</span></div>
         <div v-if="!completedRecords.length" class="empty-state">Завершённых обслуживаний пока нет.</div>
         <article v-for="record in completedRecords" :key="record.id" class="record-card history-card">
-          <div class="record-head"><div><h4>{{ record.title }}</h4><span class="status status--done">Выполнено</span></div><div class="record-actions"><strong>{{ record.total_cost.toLocaleString('ru-RU') }} ₽</strong><button class="text-action danger" @click="deleteRecord(record)">Удалить обслуживание</button></div></div>
+          <div class="record-head"><div><h4>{{ record.title }}</h4><span class="status status--done">Выполнено</span></div><div class="record-actions icon-actions"><strong>{{ record.total_cost.toLocaleString('ru-RU') }} ₽</strong><button type="button" class="icon-action danger" title="Удалить обслуживание" aria-label="Удалить обслуживание" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button></div></div>
           <div class="record-meta">
             <span><i class="fa-regular fa-calendar"></i> {{ formatDate(record.completed_date) }}</span>
             <span v-if="record.completed_mileage != null"><i class="fa-solid fa-gauge"></i> {{ formatMileage(record.completed_mileage) }}</span>
@@ -486,9 +490,9 @@ watch(() => props.motorcycle.id, () => {
                 <small v-if="repeatIntervalLabel(work)" class="repeat-info"><i class="fa-solid fa-rotate"></i> Повтор: {{ repeatIntervalLabel(work) }}</small>
               </div>
               <span class="work-cost">{{ work.cost.toLocaleString('ru-RU') }} ₽</span>
-              <div class="record-actions">
-                <button class="text-action" @click="openCompletedWorkEdit(record, work)">Изменить</button>
-                <button class="text-action danger" @click="deleteCompletedWork(record, work)">Удалить</button>
+              <div class="record-actions icon-actions">
+                <button type="button" class="icon-action" title="Изменить работу" aria-label="Изменить работу" @click="openCompletedWorkEdit(record, work)"><i class="fa-solid fa-pen"></i></button>
+                <button type="button" class="icon-action danger" title="Удалить работу" aria-label="Удалить работу" @click="deleteCompletedWork(record, work)"><i class="fa-solid fa-trash"></i></button>
               </div>
             </li>
           </ul>
@@ -525,7 +529,7 @@ watch(() => props.motorcycle.id, () => {
             <label>Тип работы<select v-model="work.kind"><option value="other">Другое</option><option value="replace">Замена</option><option value="inspect">Осмотр</option><option value="adjust">Регулировка</option><option value="repair">Ремонт</option></select></label>
             <label>Стоимость, ₽<input v-model.number="work.cost" type="number" min="0" /></label>
           </div>
-          <button v-if="form.works.length > 1" type="button" class="text-action danger" @click="removeWork(index)">Удалить работу</button>
+          <button v-if="form.works.length > 1" type="button" class="icon-action danger" title="Удалить работу" aria-label="Удалить работу" @click="removeWork(index)"><i class="fa-solid fa-trash"></i></button>
         </div>
         <label>Комментарий<textarea v-model="form.comment" rows="2" placeholder="Дополнительная информация" /></label>
         <footer class="dialog-actions"><BaseButton variant="secondary" type="button" @click="closeEditor">Отмена</BaseButton><BaseButton variant="primary" type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : (editingRecord ? 'Сохранить изменения' : 'Создать обслуживание') }}</BaseButton></footer>
@@ -585,6 +589,11 @@ watch(() => props.motorcycle.id, () => {
 .section-head>span { color:var(--color-text-secondary); font-size:.85rem; }
 .record-card { padding:1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); margin-bottom:.8rem; }
 .record-actions { display:flex; gap:.75rem; align-items:center; }
+.icon-actions { gap:.35rem; }
+.icon-action { display:inline-grid; place-items:center; width:2.15rem; height:2.15rem; flex:0 0 auto; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-text-secondary); cursor:pointer; transition:background .15s ease,color .15s ease,border-color .15s ease; }
+.icon-action:hover { color:var(--color-brand); border-color:var(--color-brand); }
+.icon-action.danger:hover { color:var(--color-danger); border-color:var(--color-danger); }
+.icon-action:focus-visible { outline:2px solid var(--color-brand); outline-offset:2px; }
 .due-overview { display:flex; flex-wrap:wrap; gap:.7rem; }
 .due-overview-item { display:flex; align-items:center; gap:.5rem; padding:.65rem .85rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); font-size:.85rem; }
 .due-overview-item strong { font-size:1.05rem; }
