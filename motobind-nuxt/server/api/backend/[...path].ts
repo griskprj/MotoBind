@@ -28,33 +28,15 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  try {
-    return await backendRequest(event, path, {
-      method,
-      query: getQuery(event),
-      body,
-      ...((isRobokassaCallback || isPublicSeoContent || routePath === 'user/unsubscribe') ? { skipAuth: true } : {}),
-      headers: {
-        ...(getHeader(event, 'content-type')
-          ? { 'Content-Type': getHeader(event, 'content-type')! }
-          : {})
-      }
-    })
-  } catch (error: any) {
-    // Preserve the Flask validation response for the unsubscribe page.
-    if (routePath === 'user/unsubscribe') {
-      const statusCode = error.statusCode ?? error.response?.status ?? 500
-      const data = error.data ?? error.response?._data ?? {}
-      const message = data.error ?? data.message ?? error.message ?? 'Не удалось выполнить запрос'
-
-      throw createError({
-        statusCode,
-        statusMessage: message,
-        message,
-        data,
-      })
+  return backendRequest(event, path, {
+    method,
+    query: getQuery(event),
+    body,
+    ...((isRobokassaCallback || isPublicSeoContent) ? { skipAuth: true } : {}),
+    headers: {
+      ...(getHeader(event, 'content-type')
+        ? { 'Content-Type': getHeader(event, 'content-type')! }
+        : {})
     }
-
-    throw error
-  }
+  })
 })
