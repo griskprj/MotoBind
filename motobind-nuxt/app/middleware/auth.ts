@@ -1,4 +1,9 @@
 export default defineNuxtRouteMiddleware(async (to) => {
+  // Do not call /auth/me during SSR: every independent Nuxt SSR request gets
+  // a fresh Pinia/nuxt state and would repeat the same session lookup.
+  // The client middleware performs the check once after hydration.
+  if (import.meta.server) return
+
   const auth = useAuthStore()
 
   if (auth.status === 'idle' || auth.status === 'loading') {
