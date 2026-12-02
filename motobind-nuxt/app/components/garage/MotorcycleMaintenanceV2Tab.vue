@@ -20,6 +20,7 @@ const saving = ref(false)
 const showCreate = ref(false)
 const editingRecord = ref<MaintenanceRecord | null>(null)
 const completingWork = ref<{ record: MaintenanceRecord; work: MaintenanceRecordWork } | null>(null)
+const today = new Date().toISOString().slice(0, 10)
 const editingCompletedWork = ref<{ record: MaintenanceRecord; work: MaintenanceRecordWork } | null>(null)
 const completedWorkForm = reactive({
   title: '',
@@ -30,8 +31,6 @@ const completedWorkForm = reactive({
   cost: 0,
   note: '',
 })
-
-const today = new Date().toISOString().slice(0, 10)
 const form = reactive({
   title: '',
   planned_date: '',
