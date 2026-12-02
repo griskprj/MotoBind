@@ -69,12 +69,7 @@ const unsubscribe = async () => {
         status.value = 'success'
     } catch (err: any) {
         status.value = 'error'
-        errorMessage.value =
-            err.data?.error ||
-            err.data?.data?.error ||
-            err.statusMessage ||
-            err.message ||
-            'Произошла ошибка при отписке.'
+        errorMessage.value = err.data?.error || err.data?.message || 'Произошла ошибка при отписке.'
     } finally {
         isLoading.value = false
     }
