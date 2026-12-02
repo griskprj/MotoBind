@@ -114,16 +114,16 @@ const lastMaintenanceText = computed(() => {
 
 <template>
   <div class="overview">
-    <!-- Здоровье мотоцикла -->
-    <MotorcycleHealthCard
-      :health="health"
-      :loading="healthLoading"
-      @open-components="emit('open-components')"
-    />
+    <!-- Сводка: состояние слева, показатели справа -->
+    <div class="overview-lead">
+      <MotorcycleHealthCard
+        :health="health"
+        :loading="healthLoading"
+        @open-components="emit('open-components')"
+      />
 
-    <!-- Статистика + Виджет пробега -->
-    <div class="dashboard-top">
-      <div class="stats-grid">
+      <div class="dashboard-top">
+        <div class="stats-grid">
         <BaseCard padding="md" class="stat-card">
           <i class="fa-solid fa-calendar stat-icon"></i>
           <div>
@@ -150,12 +150,13 @@ const lastMaintenanceText = computed(() => {
       </div>
 
       <!-- Новый блок пробега -->
-      <MileageWidget
-        :motorcycle-id="motorcycle.id"
-        :current-mileage="currentMileage"
-        :last-updated="motorcycle.mileage_updated_at"
-        @updated="emit('updated'); loadHealth()"
-      />
+        <MileageWidget
+          :motorcycle-id="motorcycle.id"
+          :current-mileage="currentMileage"
+          :last-updated="motorcycle.mileage_updated_at"
+          @updated="emit('updated'); loadHealth()"
+        />
+      </div>
     </div>
 
     <!-- Ближайшие работы -->
@@ -230,223 +231,191 @@ const lastMaintenanceText = computed(() => {
 .overview {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: clamp(1.5rem, 2.5vw, 2.25rem);
 }
 
-/* Статистика */
-.dashboard-top {
+.overview-lead {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+  gap: clamp(1.25rem, 2vw, 2rem);
+  align-items: stretch;
+}
 
-  @include lg-up {
-    grid-template-columns: 2fr 1fr;
-  }
+.dashboard-top {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 .stats-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-3);
-  align-content: start;
-
-  @include sm-up {
-    grid-template-columns: 1fr;
-  }
+  display: flex;
+  flex-direction: column;
+  gap: 0;
 }
 
 .stat-card {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-3) 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+
+  &:last-child { border-bottom: 0 !important; }
 }
 
 .stat-icon {
-  font-size: 24px;
+  flex: 0 0 22px;
   color: var(--color-brand);
+  font-size: 18px;
 }
 
 .stat-label {
   display: block;
-  font-size: var(--text-xs);
+  margin-bottom: 0.25rem;
   color: var(--color-text-tertiary);
+  font-size: 0.68rem;
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 
 .stat-value {
   display: block;
-  font-size: var(--text-lg);
-  font-weight: var(--fw-semibold);
   color: var(--color-text);
+  font-size: clamp(1rem, 1.5vw, 1.25rem);
+  font-weight: var(--fw-semibold);
+  line-height: 1.2;
 }
 
-.progress-wrap {
-  flex: 1;
-}
+.progress-wrap { flex: 1; min-width: 0; }
 
 .progress-bar {
+  height: 3px;
   margin-top: var(--space-2);
-  height: 6px;
-  background: var(--color-surface-secondary);
-  border-radius: var(--radius-full);
   overflow: hidden;
+  background: var(--color-surface-secondary);
+  border-radius: 0;
 }
 
 .progress-fill {
   height: 100%;
   background: var(--color-brand);
-  border-radius: var(--radius-full);
 }
 
-/* Ближайшие работы */
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
 
 .section-title {
-  font-size: var(--text-lg);
+  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
   font-weight: var(--fw-semibold);
+  letter-spacing: -0.025em;
 }
 
 .link {
-  font-size: var(--text-sm);
   color: var(--color-brand);
+  font-size: var(--text-sm);
   text-decoration: none;
   &:hover { text-decoration: underline; }
 }
 
-.work-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.work-list, .history-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 0;
+  padding: 0;
+  margin: 0;
+  list-style: none;
 }
 
-.work-item {
+.work-item, .history-item {
   display: flex;
   justify-content: space-between;
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border-light);
-  font-size: var(--text-sm);
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
 
-  &:last-child { border-bottom: none; }
+  &:last-child { border-bottom: 0; }
 }
 
-.work-title {
+.work-title, .history-title {
   color: var(--color-text);
+  font-weight: var(--fw-medium);
 }
 
-.work-meta {
+.work-meta, .history-meta {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
 }
 
-.work-date,
-.work-mileage {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 24px;
-  padding: 0 var(--space-2);
-  background-color: var(--color-surface-secondary);
-  border: 1px solid var(--color-border-light);
-  border-radius: var(--radius-sm);
+.work-date, .work-mileage {
   color: var(--color-text-secondary);
   font-size: var(--text-xs);
-  font-family: var(--font-mono);
-  line-height: 1;
   white-space: nowrap;
 }
 
-.work-mileage {
-  color: var(--color-brand);
-}
+.work-mileage { color: var(--color-brand); }
 
-@media (max-width: 420px) {
-  .work-item {
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .work-meta {
-    width: 100%;
-  }
-
-  .work-mileage {
-    width: 100%;
-  }
-
-  .work-date {
-    width: 100%;
-  }
-}
-
-/* О мотоцикле */
 .specs-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-5);
 }
 
 .spec-row {
   display: flex;
   justify-content: space-between;
-  font-size: var(--text-sm);
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
   color: var(--color-text-secondary);
-  padding: var(--space-1) 0;
-  border-bottom: 1px solid var(--color-border-light);
+  font-size: var(--text-sm);
 
-  &:last-child { border-bottom: none; }
-  strong { color: var(--color-text); }
+  strong { color: var(--color-text); font-weight: var(--fw-medium); text-align: right; }
+  &:last-child { border-bottom: 0; }
 }
 
 .spec-row-color {
-  width: 64px;
-  height: 32px;
-  border-radius: var(--radius-md);
-}
-
-/* История */
-.history-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.history-item {
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border-light);
-
-  &:last-child { border-bottom: none; }
-}
-
-.history-title {
-  font-weight: var(--fw-medium);
-}
-
-.history-meta {
-  display: flex;
-  gap: var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-  margin-top: var(--space-1);
+  width: 44px;
+  height: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
 }
 
 .empty {
-  padding: var(--space-4);
-  text-align: center;
+  padding: var(--space-4) 0;
   color: var(--color-text-tertiary);
-  background: var(--color-surface-secondary);
-  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+:deep(.overview > .base-card),
+:deep(.overview-lead > .base-card) {
+  border-radius: 3px;
+}
+
+@include md-down {
+  .overview-lead { grid-template-columns: 1fr; }
+  .dashboard-top { display: grid; grid-template-columns: 1fr; }
+  .specs-list { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 520px) {
+  .work-item, .history-item { flex-direction: column; }
+  .work-meta, .history-meta { flex-wrap: wrap; }
 }
 </style>
