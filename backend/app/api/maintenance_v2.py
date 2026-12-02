@@ -14,6 +14,16 @@ from app.utils.helpers import get_current_user_id
 maintenance_v2 = Blueprint("maintenance_v2", __name__)
 
 
+@maintenance_v2.route("/motorcycle/<int:motorcycle_id>/history", methods=["GET"])
+@jwt_required()
+def motorcycle_history(motorcycle_id):
+    entries = MaintenanceV2Service.history_for_motorcycle(
+        user_id=get_current_user_id(),
+        motorcycle_id=motorcycle_id,
+    )
+    return jsonify({"items": entries, "total": len(entries)}), 200
+
+
 @maintenance_v2.route("/motorcycle/<int:motorcycle_id>", methods=["GET"])
 @jwt_required()
 def list_records(motorcycle_id):
