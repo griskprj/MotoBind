@@ -114,16 +114,16 @@ const lastMaintenanceText = computed(() => {
 
 <template>
   <div class="overview">
-    <!-- Сводка: состояние слева, показатели справа -->
-    <div class="overview-lead">
-      <MotorcycleHealthCard
-        :health="health"
-        :loading="healthLoading"
-        @open-components="emit('open-components')"
-      />
+    <!-- Здоровье мотоцикла -->
+    <MotorcycleHealthCard
+      :health="health"
+      :loading="healthLoading"
+      @open-components="emit('open-components')"
+    />
 
-      <div class="dashboard-top">
-        <div class="stats-grid">
+    <!-- Статистика + Виджет пробега -->
+    <div class="dashboard-top">
+      <div class="stats-grid">
         <BaseCard padding="md" class="stat-card">
           <i class="fa-solid fa-calendar stat-icon"></i>
           <div>
@@ -150,13 +150,12 @@ const lastMaintenanceText = computed(() => {
       </div>
 
       <!-- Новый блок пробега -->
-        <MileageWidget
-          :motorcycle-id="motorcycle.id"
-          :current-mileage="currentMileage"
-          :last-updated="motorcycle.mileage_updated_at"
-          @updated="emit('updated'); loadHealth()"
-        />
-      </div>
+      <MileageWidget
+        :motorcycle-id="motorcycle.id"
+        :current-mileage="currentMileage"
+        :last-updated="motorcycle.mileage_updated_at"
+        @updated="emit('updated'); loadHealth()"
+      />
     </div>
 
     <!-- Ближайшие работы -->
@@ -231,191 +230,223 @@ const lastMaintenanceText = computed(() => {
 .overview {
   display: flex;
   flex-direction: column;
-  gap: clamp(1.5rem, 2.5vw, 2.25rem);
+  gap: var(--space-5);
 }
 
-.overview-lead {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
-  gap: clamp(1.25rem, 2vw, 2rem);
-  align-items: stretch;
-}
-
+/* Статистика */
 .dashboard-top {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: var(--space-4);
-  min-width: 0;
+
+  @include lg-up {
+    grid-template-columns: 2fr 1fr;
+  }
 }
 
 .stats-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  align-content: start;
+
+  @include sm-up {
+    grid-template-columns: 1fr;
+  }
 }
 
 .stat-card {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 72px;
-  padding: var(--space-3) 0 !important;
-  border: 0 !important;
-  border-bottom: 1px solid var(--color-border) !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-
-  &:last-child { border-bottom: 0 !important; }
 }
 
 .stat-icon {
-  flex: 0 0 22px;
+  font-size: 24px;
   color: var(--color-brand);
-  font-size: 18px;
 }
 
 .stat-label {
   display: block;
-  margin-bottom: 0.25rem;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
-  font-size: 0.68rem;
-  font-weight: var(--fw-medium);
-  letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 
 .stat-value {
   display: block;
-  color: var(--color-text);
-  font-size: clamp(1rem, 1.5vw, 1.25rem);
+  font-size: var(--text-lg);
   font-weight: var(--fw-semibold);
-  line-height: 1.2;
+  color: var(--color-text);
 }
 
-.progress-wrap { flex: 1; min-width: 0; }
+.progress-wrap {
+  flex: 1;
+}
 
 .progress-bar {
-  height: 3px;
   margin-top: var(--space-2);
-  overflow: hidden;
+  height: 6px;
   background: var(--color-surface-secondary);
-  border-radius: 0;
+  border-radius: var(--radius-full);
+  overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
   background: var(--color-brand);
+  border-radius: var(--radius-full);
 }
 
+/* Ближайшие работы */
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
 
 .section-title {
-  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  font-size: var(--text-lg);
   font-weight: var(--fw-semibold);
-  letter-spacing: -0.025em;
 }
 
 .link {
-  color: var(--color-brand);
   font-size: var(--text-sm);
+  color: var(--color-brand);
   text-decoration: none;
   &:hover { text-decoration: underline; }
 }
 
-.work-list, .history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
+.work-list {
+  list-style: none;
   padding: 0;
   margin: 0;
-  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
-.work-item, .history-item {
+.work-item {
   display: flex;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-light);
+  font-size: var(--text-sm);
 
-  &:last-child { border-bottom: 0; }
+  &:last-child { border-bottom: none; }
 }
 
-.work-title, .history-title {
+.work-title {
   color: var(--color-text);
-  font-weight: var(--fw-medium);
 }
 
-.work-meta, .history-meta {
+.work-meta {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
-  color: var(--color-text-tertiary);
-  font-size: var(--text-xs);
 }
 
-.work-date, .work-mileage {
+.work-date,
+.work-mileage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 var(--space-2);
+  background-color: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
   font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  line-height: 1;
   white-space: nowrap;
 }
 
-.work-mileage { color: var(--color-brand); }
+.work-mileage {
+  color: var(--color-brand);
+}
 
+@media (max-width: 420px) {
+  .work-item {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .work-meta {
+    width: 100%;
+  }
+
+  .work-mileage {
+    width: 100%;
+  }
+
+  .work-date {
+    width: 100%;
+  }
+}
+
+/* О мотоцикле */
 .specs-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .spec-row {
   display: flex;
   justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
   font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border-light);
 
-  strong { color: var(--color-text); font-weight: var(--fw-medium); text-align: right; }
-  &:last-child { border-bottom: 0; }
+  &:last-child { border-bottom: none; }
+  strong { color: var(--color-text); }
 }
 
 .spec-row-color {
-  width: 44px;
-  height: 22px;
-  border: 1px solid var(--color-border);
-  border-radius: 2px;
+  width: 64px;
+  height: 32px;
+  border-radius: var(--radius-md);
+}
+
+/* История */
+.history-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.history-item {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-light);
+
+  &:last-child { border-bottom: none; }
+}
+
+.history-title {
+  font-weight: var(--fw-medium);
+}
+
+.history-meta {
+  display: flex;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  margin-top: var(--space-1);
 }
 
 .empty {
-  padding: var(--space-4) 0;
+  padding: var(--space-4);
+  text-align: center;
   color: var(--color-text-tertiary);
-  font-size: var(--text-sm);
-}
-
-:deep(.overview > .base-card),
-:deep(.overview-lead > .base-card) {
-  border-radius: 3px;
-}
-
-@include md-down {
-  .overview-lead { grid-template-columns: 1fr; }
-  .dashboard-top { display: grid; grid-template-columns: 1fr; }
-  .specs-list { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 520px) {
-  .work-item, .history-item { flex-direction: column; }
-  .work-meta, .history-meta { flex-wrap: wrap; }
+  background: var(--color-surface-secondary);
+  border-radius: var(--radius-md);
 }
 </style>
