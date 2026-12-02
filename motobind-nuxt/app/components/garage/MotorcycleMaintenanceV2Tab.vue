@@ -40,6 +40,12 @@ function recurrenceSuccessor(record: MaintenanceRecord) {
   return records.value.find(item => item.source_record_id === record.id && item.status !== 'cancelled') || null
 }
 
+function recurrenceSource(record: MaintenanceRecord) {
+  return record.source_record_id
+    ? records.value.find(item => item.id === record.source_record_id) || null
+    : null
+}
+
 function repeatIntervalLabel(work: MaintenanceRecordWork) {
   if (!work.repeat_enabled) return null
   const parts: string[] = []
@@ -356,6 +362,9 @@ watch(() => props.motorcycle.id, () => {
             <span v-if="record.planned_date"><i class="fa-regular fa-calendar"></i> {{ formatDate(record.planned_date) }}</span>
             <span v-if="record.planned_mileage != null"><i class="fa-solid fa-gauge"></i> {{ formatMileage(record.planned_mileage) }}</span>
           </div>
+          <p v-if="recurrenceSource(record)" class="recurrence-link">
+            <i class="fa-solid fa-rotate"></i> Повтор из обслуживания «{{ recurrenceSource(record)!.title }}»
+          </p>
           <ul class="work-list">
             <li v-for="work in record.works" :key="work.id" class="work-row">
               <div class="work-info">
