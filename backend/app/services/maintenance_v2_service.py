@@ -423,6 +423,9 @@ class MaintenanceV2Service:
         db.session.add(successor)
         db.session.flush()
 
+        next_dates = []
+        next_mileages = []
+
         for source_work in pending:
             next_date = (
                 source_work.completed_date + timedelta(days=source_work.repeat_interval_days)
@@ -432,6 +435,11 @@ class MaintenanceV2Service:
                 source_work.completed_mileage + source_work.repeat_interval_km
                 if source_work.repeat_interval_km and source_work.completed_mileage is not None else None
             )
+            if next_date is not None:
+                next_dates.append(next_date)
+            if next_mileage is not None:
+                next_mileages.append(next_mileage)
+
             generated = cls._add_work(
                 successor,
                 {
@@ -456,6 +464,11 @@ class MaintenanceV2Service:
                 generated_work_id=generated.id,
                 generation=generation,
             ))
+        # Keep aggregate deadlines on the maintenance record as well as on
+        # individual works. The earliest generated deadline represents the
+        # next point at which this combined maintenance plan needs attention.
+        successor.planned_date = min(next_dates) if next_dates else None
+        successor.planned_mileage = min(next_mileages) if next_mileages else None
         successor.total_cost = 0
         return successor
 
