@@ -134,7 +134,7 @@ function onOpenComponentEvent(componentId: number) {
         />
 
         <!-- Обслуживание -->
-        <MotorcycleMaintenanceTab
+        <MotorcycleMaintenanceV2Tab
           v-else-if="activeTab === 'maintenance'"
           :motorcycle="motorcycle"
           :initial-component-id="pendingComponentId"
