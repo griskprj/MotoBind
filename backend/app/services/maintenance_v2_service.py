@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 from app.exceptions import ForbiddenError, NotFoundError, ValidationError
 from app.extensions import db
 from app.models.maintenance_v2 import (
+    MaintenanceTemplate,
     MaintenanceRecord,
     MaintenanceRecordStatus,
     MaintenanceRecordWork,
@@ -121,6 +122,14 @@ class MaintenanceV2Service:
         record_date = cls._parse_date(payload.get("planned_date"), "планирования")
         record_mileage = payload.get("planned_mileage")
         cls._validate_mileage(record_mileage, "Плановый пробег")
+
+        template_id = payload.get("template_id")
+        if template_id is not None:
+            template = db.session.get(MaintenanceTemplate, template_id)
+            if not template or template.user_id != user_id:
+                raise ValidationError("Шаблон обслуживания не найден")
+            if template.motorcycle_id is not None and template.motorcycle_id != moto.id:
+                raise ValidationError("Шаблон предназначен для другого мотоцикла")
 
         record = MaintenanceRecord(
             motorcycle_id=moto.id,
