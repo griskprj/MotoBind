@@ -6,6 +6,7 @@ from app.schemas.maintenance_v2 import (
     MaintenanceRecordUpdate,
     MaintenanceRecordRepeat,
     MaintenanceWorkCompletion,
+    MaintenanceCompletedWorkUpdate,
 )
 from app.services.maintenance_v2_service import MaintenanceV2Service
 from app.utils.helpers import get_current_user_id
@@ -50,6 +51,30 @@ def update_record(record_id):
         user_id=get_current_user_id(),
         record_id=record_id,
         payload=data.updates(),
+    )
+    return jsonify(MaintenanceV2Service.serialize(record)), 200
+
+
+@maintenance_v2.route("/<int:record_id>/works/<int:work_id>", methods=["PUT"])
+@jwt_required()
+def update_completed_work(record_id, work_id):
+    data = MaintenanceCompletedWorkUpdate.model_validate(request.get_json(silent=True) or {})
+    record = MaintenanceV2Service.update_completed_work(
+        user_id=get_current_user_id(),
+        record_id=record_id,
+        work_id=work_id,
+        payload=data.model_dump(),
+    )
+    return jsonify(MaintenanceV2Service.serialize(record)), 200
+
+
+@maintenance_v2.route("/<int:record_id>/works/<int:work_id>", methods=["DELETE"])
+@jwt_required()
+def delete_completed_work(record_id, work_id):
+    record = MaintenanceV2Service.delete_completed_work(
+        user_id=get_current_user_id(),
+        record_id=record_id,
+        work_id=work_id,
     )
     return jsonify(MaintenanceV2Service.serialize(record)), 200
 
