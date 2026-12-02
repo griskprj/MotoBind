@@ -12,3 +12,5 @@ export * from './component'
 export * from './maintenance_event'
 export * from './health'
 export * from './maintenance_v2'
+
+export * from './maintenance_history'
