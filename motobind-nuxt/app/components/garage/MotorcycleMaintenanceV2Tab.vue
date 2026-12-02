@@ -35,6 +35,18 @@ const activeRecords = computed(() => records.value.filter(r => r.status !== 'can
 const plannedRecords = computed(() => activeRecords.value.filter(r => r.status !== 'completed'))
 const completedRecords = computed(() => activeRecords.value.filter(r => r.status === 'completed'))
 const currentMileage = computed(() => props.motorcycle.mileage ?? null)
+
+function recurrenceSuccessor(record: MaintenanceRecord) {
+  return records.value.find(item => item.source_record_id === record.id && item.status !== 'cancelled') || null
+}
+
+function repeatIntervalLabel(work: MaintenanceRecordWork) {
+  if (!work.repeat_enabled) return null
+  const parts: string[] = []
+  if (work.repeat_interval_km) parts.push('каждые ' + formatMileage(work.repeat_interval_km))
+  if (work.repeat_interval_days) parts.push('каждые ' + work.repeat_interval_days + ' дн.')
+  return parts.join(' · ')
+}
 const dueSummary = computed(() => {
   const statuses = plannedRecords.value.flatMap(record =>
     record.works.filter(work => work.status !== 'completed').map(work => getDueStatus(record, work)),
@@ -350,6 +362,7 @@ watch(() => props.motorcycle.id, () => {
                 <strong>{{ work.title }}</strong>
                 <small v-if="work.component_id">{{ components.find(c => c.id === work.component_id)?.name || 'Компонент' }}</small>
                 <small v-if="work.note">{{ work.note }}</small>
+                <small v-if="repeatIntervalLabel(work)" class="repeat-info"><i class="fa-solid fa-rotate"></i> Повтор: {{ repeatIntervalLabel(work) }}</small>
               </div>
               <div class="work-side">
                 <span v-if="work.status !== 'completed' && dueStatusLabel(record, work)" class="due-status" :class="`due-status--${getDueStatus(record, work)}`">
@@ -374,9 +387,19 @@ watch(() => props.motorcycle.id, () => {
             <span><i class="fa-regular fa-calendar"></i> {{ formatDate(record.completed_date) }}</span>
             <span v-if="record.completed_mileage != null"><i class="fa-solid fa-gauge"></i> {{ formatMileage(record.completed_mileage) }}</span>
           </div>
+          <p v-if="recurrenceSuccessor(record)" class="recurrence-link">
+            <i class="fa-solid fa-rotate"></i>
+            Следующий план создан: {{ recurrenceSuccessor(record)!.title }}
+            <span v-if="recurrenceSuccessor(record)!.planned_date"> · {{ formatDate(recurrenceSuccessor(record)!.planned_date) }}</span>
+            <span v-if="recurrenceSuccessor(record)!.planned_mileage != null"> · {{ formatMileage(recurrenceSuccessor(record)!.planned_mileage) }}</span>
+          </p>
           <ul class="work-list">
             <li v-for="work in record.works" :key="work.id" class="work-row">
-              <div class="work-info"><strong>{{ work.title }}</strong><small v-if="work.note">{{ work.note }}</small></div>
+              <div class="work-info">
+                <strong>{{ work.title }}</strong>
+                <small v-if="work.note">{{ work.note }}</small>
+                <small v-if="repeatIntervalLabel(work)" class="repeat-info"><i class="fa-solid fa-rotate"></i> Повтор: {{ repeatIntervalLabel(work) }}</small>
+              </div>
               <span class="work-cost">{{ work.cost.toLocaleString('ru-RU') }} ₽</span>
             </li>
           </ul>
@@ -468,6 +491,8 @@ watch(() => props.motorcycle.id, () => {
 .work-info { display:flex; flex:1; min-width:0; flex-direction:column; gap:.15rem; }
 .work-info strong { font-size:.9rem; }
 .work-info small { color:var(--color-text-secondary); overflow-wrap:anywhere; }
+.repeat-info { color:var(--color-brand) !important; }
+.recurrence-link { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; margin:.2rem 0 .8rem; padding:.65rem .75rem; border:1px solid color-mix(in srgb, var(--color-brand) 25%, var(--color-border)); border-radius:var(--radius-md); color:var(--color-brand); font-size:.82rem; }
 .work-cost { white-space:nowrap; font-size:.85rem; }
 .done-label { font-size:.85rem; white-space:nowrap; }
 .record-comment { margin:.7rem 0 0; color:var(--color-text-secondary); font-size:.85rem; white-space:pre-wrap; }
