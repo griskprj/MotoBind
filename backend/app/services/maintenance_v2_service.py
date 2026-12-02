@@ -1,7 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import select
-
 from app.exceptions import ForbiddenError, NotFoundError, ValidationError
 from app.extensions import db
 from app.models.maintenance_v2 import (
@@ -14,6 +12,7 @@ from app.models.maintenance_v2 import (
     MaintenanceRecurrenceLink,
 )
 from app.models.motorcycle import Motorcycle
+from app.models.maintenance_event import MaintenanceEvent, MaintenanceWork as LegacyMaintenanceWork, WorkKind as LegacyWorkKind
 from app.models.motorcycle_component import MotorcycleComponent
 from app.services.motorcycle_service import MotorcycleService
 
@@ -387,8 +386,7 @@ class MaintenanceV2Service:
             should_sync = choice == "confirm"
         if not should_sync:
             return
-        component.last_service_date = work.completed_date
-        component.last_service_mileage = work.completed_mileage
+        cls._recalculate_components({component.id})
 
     @classmethod
     def cancel(cls, user_id, record_id):
@@ -397,9 +395,11 @@ class MaintenanceV2Service:
             raise ValidationError("Выполненное обслуживание нельзя отменить")
         if record.status == MaintenanceRecordStatus.CANCELLED:
             return record
+        affected = {work.component_id for work in record.works if work.component_id}
         record.status = MaintenanceRecordStatus.CANCELLED
         record.cancelled_at = datetime.now(timezone.utc)
         record.updated_at = datetime.now(timezone.utc)
+        cls._recalculate_components(affected)
         db.session.commit()
         return record
 
@@ -420,24 +420,38 @@ class MaintenanceV2Service:
             component = db.session.get(MotorcycleComponent, component_id)
             if not component:
                 continue
-            latest = (
+            v2_items = (
                 db.session.query(MaintenanceRecordWork)
                 .join(MaintenanceRecord)
                 .filter(
                     MaintenanceRecordWork.component_id == component_id,
                     MaintenanceRecordWork.kind == MaintenanceWorkKind.REPLACE,
                     MaintenanceRecordWork.status == MaintenanceWorkStatus.COMPLETED,
-                    MaintenanceRecord.status == MaintenanceRecordStatus.COMPLETED,
+                    MaintenanceRecord.status != MaintenanceRecordStatus.CANCELLED,
                 )
-                .order_by(
-                    MaintenanceRecordWork.completed_date.desc(),
-                    MaintenanceRecordWork.id.desc(),
-                )
-                .first()
+                .all()
             )
-            if latest:
-                component.last_service_date = latest.completed_date
-                component.last_service_mileage = latest.completed_mileage
-            else:
-                component.last_service_date = None
-                component.last_service_mileage = None
+            legacy_items = (
+                db.session.query(LegacyMaintenanceWork)
+                .join(MaintenanceEvent)
+                .filter(
+                    LegacyMaintenanceWork.component_id == component_id,
+                    LegacyMaintenanceWork.kind == LegacyWorkKind.REPLACE,
+                )
+                .all()
+            )
+            candidates = [
+                (work.completed_date, work.id, work.completed_mileage)
+                for work in v2_items
+            ]
+            candidates.extend(
+                (work.event.date, work.id, work.event.mileage)
+                for work in legacy_items if work.event is not None
+            )
+            latest = max(
+                (item for item in candidates if item[0] is not None),
+                key=lambda item: (item[0], item[1]),
+                default=None,
+            )
+            component.last_service_date = latest[0] if latest else None
+            component.last_service_mileage = latest[2] if latest else None
