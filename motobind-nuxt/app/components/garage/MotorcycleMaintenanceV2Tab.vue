@@ -34,6 +34,47 @@ const completion = reactive({ completed_date: today, completed_mileage: null as 
 const activeRecords = computed(() => records.value.filter(r => r.status !== 'cancelled'))
 const plannedRecords = computed(() => activeRecords.value.filter(r => r.status !== 'completed'))
 const completedRecords = computed(() => activeRecords.value.filter(r => r.status === 'completed'))
+const currentMileage = computed(() => props.motorcycle.mileage ?? null)
+const dueSummary = computed(() => {
+  const statuses = plannedRecords.value.flatMap(record =>
+    record.works.filter(work => work.status !== 'completed').map(work => getDueStatus(record, work)),
+  )
+  return {
+    overdue: statuses.filter(status => status === 'overdue').length,
+    soon: statuses.filter(status => status === 'soon').length,
+  }
+})
+
+function localDateString(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+function getDueStatus(record: MaintenanceRecord, work: MaintenanceRecordWork): 'overdue' | 'soon' | 'normal' {
+  const plannedDate = work.schedule_mode === 'custom' ? work.planned_date : record.planned_date
+  const plannedMileage = work.schedule_mode === 'custom' ? work.planned_mileage : record.planned_mileage
+  const todayDate = new Date(`${localDateString()}T00:00:00`)
+  const dateDue = plannedDate ? new Date(`${plannedDate}T00:00:00`) : null
+  const daysUntilDue = dateDue ? Math.ceil((dateDue.getTime() - todayDate.getTime()) / 86400000) : null
+  const mileageUntilDue = plannedMileage != null && currentMileage.value != null
+    ? plannedMileage - currentMileage.value
+    : null
+
+  if ((daysUntilDue != null && daysUntilDue <= 0) || (mileageUntilDue != null && mileageUntilDue <= 0)) {
+    return 'overdue'
+  }
+  if ((daysUntilDue != null && daysUntilDue <= 14) || (mileageUntilDue != null && mileageUntilDue <= 500)) {
+    return 'soon'
+  }
+  return 'normal'
+}
+function dueStatusLabel(record: MaintenanceRecord, work: MaintenanceRecordWork) {
+  const status = getDueStatus(record, work)
+  if (status === 'overdue') return 'Пора выполнить'
+  if (status === 'soon') return 'Скоро'
+  return null
+}
 
 function formatDate(value?: string | null) {
   if (!value) return '—'
@@ -237,6 +278,17 @@ onMounted(load)
 
     <MaintenanceTemplatesPanel :motorcycle="motorcycle" :components="components" @applied="load" />
 
+    <div v-if="!loading && (dueSummary.overdue || dueSummary.soon)" class="due-overview">
+      <div v-if="dueSummary.overdue" class="due-overview-item due-overview-item--overdue">
+        <strong>{{ dueSummary.overdue }}</strong>
+        <span>{{ dueSummary.overdue === 1 ? 'работа требует внимания' : 'работ требуют внимания' }}</span>
+      </div>
+      <div v-if="dueSummary.soon" class="due-overview-item due-overview-item--soon">
+        <strong>{{ dueSummary.soon }}</strong>
+        <span>{{ dueSummary.soon === 1 ? 'работа скоро' : 'работ скоро' }}</span>
+      </div>
+    </div>
+
     <div v-if="loading" class="loading-state">Загружаем обслуживание…</div>
     <div v-else class="records-layout">
       <section class="records-section">
@@ -258,7 +310,12 @@ onMounted(load)
                 <small v-if="work.component_id">{{ components.find(c => c.id === work.component_id)?.name || 'Компонент' }}</small>
                 <small v-if="work.note">{{ work.note }}</small>
               </div>
-              <span class="work-cost">{{ work.cost.toLocaleString('ru-RU') }} ₽</span>
+              <div class="work-side">
+                <span v-if="work.status !== 'completed' && dueStatusLabel(record, work)" class="due-status" :class="`due-status--${getDueStatus(record, work)}`">
+                  {{ dueStatusLabel(record, work) }}
+                </span>
+                <span class="work-cost">{{ work.cost.toLocaleString('ru-RU') }} ₽</span>
+              </div>
               <BaseButton v-if="work.status !== 'completed'" size="sm" variant="secondary" @click="openCompletion(record, work)">Выполнить</BaseButton>
               <span v-else class="done-label"><i class="fa-solid fa-check"></i> Готово</span>
             </li>
@@ -347,6 +404,13 @@ onMounted(load)
 .section-head>span { color:var(--color-text-secondary); font-size:.85rem; }
 .record-card { padding:1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); margin-bottom:.8rem; }
 .record-actions { display:flex; gap:.75rem; align-items:center; }
+.due-overview { display:flex; flex-wrap:wrap; gap:.7rem; }
+.due-overview-item { display:flex; align-items:center; gap:.5rem; padding:.65rem .85rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); font-size:.85rem; }
+.due-overview-item strong { font-size:1.05rem; }
+.due-overview-item--overdue strong,.due-status--overdue { color:var(--color-danger); }
+.due-overview-item--soon strong,.due-status--soon { color:var(--color-warning); }
+.work-side { display:flex; flex-direction:column; align-items:flex-end; gap:.2rem; }
+.due-status { font-size:.72rem; font-weight:600; white-space:nowrap; }
 .schedule-toggle { display:flex !important; flex-direction:row !important; align-items:center; gap:.5rem !important; }
 .schedule-toggle input { width:auto !important; }
 .record-head h4 { margin:0 0 .4rem; font-size:1rem; }
