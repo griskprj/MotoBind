@@ -331,6 +331,16 @@ export function useApi() {
       request(() => baseFetch<MaintenanceRecord>(
         `/v2/maintenance-records/${id}/cancel`, { method: 'POST' },
       )),
+    repeat: (id: number | string, payload: {
+      title?: string
+      planned_date?: string | null
+      planned_mileage?: number | null
+      comment?: string | null
+      work_ids?: number[]
+    } = {}) =>
+      request(() => baseFetch<MaintenanceRecord>(
+        `/v2/maintenance-records/${id}/repeat`, { method: 'POST', body: payload },
+      )),
     remove: (id: number | string) =>
       request(() => baseFetch<{ message: string }>(
         `/v2/maintenance-records/${id}`, { method: 'DELETE' },
