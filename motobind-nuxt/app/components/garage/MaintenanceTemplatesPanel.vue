@@ -158,8 +158,10 @@ onMounted(load)
         <p v-if="template.description" class="template-description">{{ template.description }}</p>
         <ul><li v-for="work in template.works" :key="work.id">{{ work.title }}</li></ul>
         <div class="template-actions">
-          <button type="button" class="text-action" @click="openEdit(template)">Изменить</button>
-          <button type="button" class="text-action danger" @click="deleteTemplate(template)">Удалить</button>
+          <div class="icon-actions">
+            <button type="button" class="icon-action" title="Изменить шаблон" aria-label="Изменить шаблон" @click="openEdit(template)"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="icon-action danger" title="Удалить шаблон" aria-label="Удалить шаблон" @click="deleteTemplate(template)"><i class="fa-solid fa-trash"></i></button>
+          </div>
           <BaseButton size="sm" variant="primary" @click="openApply(template)">Применить</BaseButton>
         </div>
       </article>
@@ -210,7 +212,12 @@ onMounted(load)
 .template-description { color:var(--color-text-secondary); font-size:.85rem; }
 .template-card ul { margin:.75rem 0; padding-left:1.2rem; font-size:.85rem; }
 .template-card li+li { margin-top:.25rem; }
-.template-actions { display:flex; align-items:center; gap:.8rem; flex-wrap:wrap; padding-top:.7rem; border-top:1px solid var(--color-border); }
+.template-actions { display:flex; align-items:center; justify-content:space-between; gap:.8rem; flex-wrap:wrap; padding-top:.7rem; border-top:1px solid var(--color-border); }
+.icon-actions { display:flex; align-items:center; gap:.35rem; }
+.icon-action { display:inline-grid; place-items:center; width:2.15rem; height:2.15rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-text-secondary); cursor:pointer; transition:background .15s ease,color .15s ease,border-color .15s ease; }
+.icon-action:hover { color:var(--color-brand); border-color:var(--color-brand); }
+.icon-action.danger:hover { color:var(--color-danger); border-color:var(--color-danger); }
+.icon-action:focus-visible { outline:2px solid var(--color-brand); outline-offset:2px; }
 .text-action { border:0; background:none; color:var(--color-brand); cursor:pointer; font:inherit; font-size:.85rem; }
 .text-action.danger { color:var(--color-danger); }
 .templates-empty { padding:1rem; border:1px dashed var(--color-border); border-radius:var(--radius-lg); color:var(--color-text-secondary); text-align:center; font-size:.9rem; }
