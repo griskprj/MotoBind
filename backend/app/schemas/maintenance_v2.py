@@ -64,3 +64,11 @@ class MaintenanceWorkCompletion(BaseModel):
     completed_mileage: Optional[int] = Field(None, ge=0, le=1_000_000)
     cost: Optional[int] = Field(None, ge=0)
     component_sync: Optional[Literal["confirm", "skip"]] = None
+
+
+class MaintenanceRecordRepeat(BaseModel):
+    title: Optional[str] = Field(None, max_length=120)
+    planned_date: Optional[str] = None
+    planned_mileage: Optional[int] = Field(None, ge=0, le=1_000_000)
+    comment: Optional[str] = None
+    work_ids: Optional[list[int]] = None
