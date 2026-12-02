@@ -116,6 +116,12 @@ function remainingText(item: ComponentHealthItem): string {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  height: 100%;
+  padding: clamp(1rem, 2vw, 1.5rem) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .hc-header {
@@ -127,101 +133,91 @@ function remainingText(item: ComponentHealthItem): string {
 }
 
 .hc-title {
-  font-size: var(--text-lg);
+  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
   font-weight: var(--fw-semibold);
+  letter-spacing: -0.025em;
 }
 
 .hc-subtitle {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
   margin-top: var(--space-1);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+  line-height: 1.5;
 }
 
-.hc-skeleton,
-.hc-empty {
+.hc-skeleton, .hc-empty {
   color: var(--color-text-tertiary);
   font-size: var(--text-sm);
 }
 
-.hc-overall {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-3);
-
-  @include sm-up {
-    grid-template-columns: auto 1fr;
-    align-items: center;
-  }
-}
+.hc-overall { display: flex; }
 
 .hc-percent {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: var(--space-3);
-  background: var(--color-surface-secondary);
-  border-radius: var(--radius-md);
-  min-width: 160px;
+  min-width: 120px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
 }
 
 .hc-percent-value {
-  font-size: var(--text-2xl);
-  font-weight: var(--fw-bold);
   color: var(--color-brand);
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  font-weight: var(--fw-bold);
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 
-.hc-percent-value--muted {
-  color: var(--color-text-tertiary);
-}
+.hc-percent-value--muted { color: var(--color-text-tertiary); }
 
 .hc-percent-label {
-  font-size: var(--text-xs);
+  margin-top: 0.35rem;
   color: var(--color-text-secondary);
+  font-size: var(--text-xs);
 }
 
-.hc-section-title,
-.hc-safety-title,
-.hc-attention-title {
-  font-size: var(--text-sm);
-  font-weight: var(--fw-semibold);
+.hc-section-title, .hc-safety-title, .hc-attention-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-bottom: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+
+.hc-attention, .hc-safety {
+  padding: 0.85rem 1rem;
+  border: 1px solid;
+  border-radius: 2px;
 }
 
 .hc-attention {
-  padding: var(--space-3);
-  border: 1px solid var(--color-warning);
-  border-radius: var(--radius-md);
-  background: var(--color-warning-soft, rgba(239, 68, 68, 0.08));
+  border-color: rgba(245, 158, 11, 0.42);
+  background: rgba(245, 158, 11, 0.075);
 }
 
-.hc-attention-title {
-  color: var(--color-warning);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
+.hc-attention-title { color: var(--color-warning); }
 
 .hc-safety {
-  padding: var(--space-3);
-  border: 1px solid var(--color-danger);
-  border-radius: var(--radius-md);
-  background: var(--color-danger-soft, rgba(239, 68, 68, 0.08));
+  border-color: rgba(239, 68, 68, 0.48);
+  background: rgba(239, 68, 68, 0.085);
 }
 
-.hc-safety-title {
-  color: var(--color-danger);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
+.hc-safety-title { color: var(--color-danger); }
 
 .hc-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 0.35rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
 }
 
 .hc-list-item {
@@ -240,14 +236,18 @@ function remainingText(item: ComponentHealthItem): string {
 }
 
 .hc-nodata {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+  line-height: 1.5;
 }
 
-.hc-nodata-title {
-  font-weight: var(--fw-semibold);
+.hc-nodata-title { font-weight: var(--fw-semibold); }
+
+@media (max-width: 520px) {
+  .health-card { padding: 1rem !important; }
+  .hc-header { align-items: flex-start; }
 }
 </style>

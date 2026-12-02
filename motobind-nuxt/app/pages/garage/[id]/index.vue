@@ -180,43 +180,67 @@ function onOpenComponentEvent(componentId: number) {
 .moto-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: clamp(1.25rem, 2.4vw, 2rem);
 }
 
-/* ============================================================
-   Шапка-баннер
-   ============================================================ */
+/* Editorial motorcycle masthead */
 .hero-header {
   position: relative;
+  isolation: isolate;
   width: 100%;
-  background-size: cover;
-  background-position: center;
-  border-radius: var(--radius-lg);
+  min-height: clamp(250px, 30vw, 390px);
   overflow: hidden;
   display: flex;
   align-items: flex-end;
-  background-color: var(--color-surface-secondary);
-  background-image: linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.2));
+  background-color: #111116;
+  background-size: cover;
+  background-position: center 48%;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+}
+
+.hero-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(7, 7, 10, 0.94) 0%, rgba(7, 7, 10, 0.76) 34%, rgba(7, 7, 10, 0.16) 76%),
+    linear-gradient(0deg, rgba(7, 7, 10, 0.82) 0%, transparent 62%);
+  backdrop-filter: grayscale(1);
+}
+
+.hero-header::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  bottom: 0;
+  width: clamp(4rem, 10vw, 9rem);
+  height: 4px;
+  background: var(--color-brand);
 }
 
 .hero-overlay {
-  padding: var(--space-6);
+  padding: clamp(1.25rem, 3vw, 2.5rem);
   width: 100%;
   color: #fff;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .back-link.light {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: rgba(255, 255, 255, 0.8);
-  text-decoration: none;
   width: fit-content;
-  margin-bottom: var(--space-2);
+  margin-bottom: auto;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  text-transform: uppercase;
   transition: color var(--transition-fast);
 
   &:hover { color: #fff; }
@@ -231,22 +255,31 @@ function onOpenComponentEvent(componentId: number) {
 }
 
 .hero-title {
-  font-size: var(--text-3xl);
-  font-weight: var(--fw-bold);
-  line-height: var(--leading-tight);
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  max-width: 900px;
+  font-size: clamp(2.4rem, 6vw, 5.2rem);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.94;
+  letter-spacing: -0.055em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  text-shadow: 0 3px 24px rgba(0, 0, 0, 0.34);
 }
 
 .hero-meta {
-  font-size: var(--text-base);
-  opacity: 0.9;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-  margin-top: var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
 }
 
 .hero-meta .dot {
-  margin: 0 var(--space-1);
-  opacity: 0.6;
+  color: var(--color-brand);
+  margin: 0 0.15rem;
 }
 
 .hero-meta .plate {
@@ -257,29 +290,34 @@ function onOpenComponentEvent(componentId: number) {
 .hero-actions {
   display: flex;
   gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
 .export-button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 36px;
   padding: 0 var(--space-3);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 2px;
   color: #fff;
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
+  letter-spacing: 0.03em;
   text-decoration: none;
-  background: rgba(0, 0, 0, 0.18);
+  background: rgba(0, 0, 0, 0.24);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
 
-  &:hover { background: rgba(0, 0, 0, 0.32); }
+  &:hover {
+    background: rgba(0, 0, 0, 0.52);
+    border-color: rgba(255, 255, 255, 0.64);
+  }
 }
 
-/* ============================================================
-   Вкладки
-   ============================================================ */
+/* Tabs stay functionally unchanged; styling becomes quieter */
 .tabs {
   display: flex;
-  gap: var(--space-2);
+  gap: clamp(0.35rem, 1.4vw, 1.4rem);
   border-bottom: 1px solid var(--color-border);
   overflow-x: auto;
   overflow-y: hidden;
@@ -290,32 +328,31 @@ function onOpenComponentEvent(componentId: number) {
 }
 
 .tab {
-  padding: var(--space-2) var(--space-4);
-  font-size: var(--text-base);
-  font-weight: var(--fw-medium);
-  color: var(--color-text-secondary);
-  border-bottom: 2px solid transparent;
+  position: relative;
+  padding: 0.8rem 0.65rem 0.95rem;
   margin-bottom: -1px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-medium);
   white-space: nowrap;
   background: none;
-  border: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), border-color var(--transition-fast);
 
   &:hover { color: var(--color-text); }
+
   &--active {
-    color: var(--color-brand);
+    color: var(--color-text);
     border-bottom-color: var(--color-brand);
   }
 }
 
 .tab-content {
-  padding-top: var(--space-4);
+  padding-top: 0;
 }
 
-/* ============================================================
-   Загрузка и сетка
-   ============================================================ */
 .mb-4 { margin-bottom: var(--space-4); }
 
 .grid-2 {
@@ -325,11 +362,20 @@ function onOpenComponentEvent(componentId: number) {
   @include md-up { grid-template-columns: 1fr 1fr; }
 }
 
-/* Адаптив для шапки */
 @include md-down {
-  .hero-header { min-height: 200px; }
+  .hero-header { min-height: 270px; background-position: 58% center; }
+  .hero-header::before {
+    background:
+      linear-gradient(90deg, rgba(7, 7, 10, 0.9), rgba(7, 7, 10, 0.34)),
+      linear-gradient(0deg, rgba(7, 7, 10, 0.88), transparent 85%);
+  }
   .hero-overlay { padding: var(--space-4); }
-  .hero-title { font-size: var(--text-2xl); }
   .hero-content { flex-direction: column; align-items: flex-start; }
+  .hero-title { font-size: clamp(2.1rem, 10vw, 3.5rem); }
+  .hero-actions { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab, .back-link.light, .export-button { transition: none; }
 }
 </style>
