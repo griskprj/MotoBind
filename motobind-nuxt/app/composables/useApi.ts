@@ -29,7 +29,12 @@ import type {
   CreateManualPayload,
   UpdateManualPayload,
   PushConfig,
-  BrowserPushSubscription
+  BrowserPushSubscription,
+  MaintenanceRecord,
+  MaintenanceRecordCreate,
+  MaintenanceRecordUpdate,
+  MaintenanceTemplate,
+  MaintenanceTemplateInput
 } from '~/types'
 
 import { baseFetch, request } from '~/utils/api'
@@ -294,6 +299,73 @@ export function useApi() {
           }),
         ),
     },
+  }
+
+  // ---------- MAINTENANCE V2 ----------
+  const maintenanceV2 = {
+    list: (motorcycleId: number | string, status?: string) =>
+      request(() => baseFetch<MaintenanceRecord[]>(
+        `/v2/maintenance-records/motorcycle/${motorcycleId}`,
+        { query: status ? { status } : undefined },
+      )),
+    get: (id: number | string) =>
+      request(() => baseFetch<MaintenanceRecord>(`/v2/maintenance-records/${id}`)),
+    create: (payload: MaintenanceRecordCreate) =>
+      request(() => baseFetch<MaintenanceRecord>('/v2/maintenance-records/', {
+        method: 'POST', body: payload,
+      })),
+    update: (id: number | string, payload: MaintenanceRecordUpdate) =>
+      request(() => baseFetch<MaintenanceRecord>(`/v2/maintenance-records/${id}`, {
+        method: 'PUT', body: payload,
+      })),
+    completeWork: (
+      recordId: number | string,
+      workId: number | string,
+      payload: { completed_date: string; completed_mileage?: number | null; cost?: number; component_sync?: 'confirm' | 'skip' },
+    ) =>
+      request(() => baseFetch<MaintenanceRecord>(
+        `/v2/maintenance-records/${recordId}/works/${workId}/complete`,
+        { method: 'POST', body: payload },
+      )),
+    cancel: (id: number | string) =>
+      request(() => baseFetch<MaintenanceRecord>(
+        `/v2/maintenance-records/${id}/cancel`, { method: 'POST' },
+      )),
+    remove: (id: number | string) =>
+      request(() => baseFetch<{ message: string }>(
+        `/v2/maintenance-records/${id}`, { method: 'DELETE' },
+      )),
+  }
+
+  const maintenanceTemplates = {
+    list: (motorcycleId?: number | string) =>
+      request(() => baseFetch<MaintenanceTemplate[]>('/v2/maintenance-templates/', {
+        query: motorcycleId ? { motorcycle_id: motorcycleId } : undefined,
+      })),
+    create: (payload: MaintenanceTemplateInput) =>
+      request(() => baseFetch<MaintenanceTemplate>('/v2/maintenance-templates/', {
+        method: 'POST', body: payload,
+      })),
+    get: (id: number | string) =>
+      request(() => baseFetch<MaintenanceTemplate>(`/v2/maintenance-templates/${id}`)),
+    update: (id: number | string, payload: Partial<MaintenanceTemplateInput>) =>
+      request(() => baseFetch<MaintenanceTemplate>(`/v2/maintenance-templates/${id}`, {
+        method: 'PUT', body: payload,
+      })),
+    remove: (id: number | string) =>
+      request(() => baseFetch<{ message: string }>(`/v2/maintenance-templates/${id}`, {
+        method: 'DELETE',
+      })),
+    apply: (id: number | string, payload: {
+      motorcycle_id: number | string
+      title?: string
+      planned_date?: string | null
+      planned_mileage?: number | null
+      comment?: string | null
+    }) =>
+      request(() => baseFetch<MaintenanceRecord>(
+        `/v2/maintenance-templates/${id}/apply`, { method: 'POST', body: payload },
+      )),
   }
 
   // ---------- COMPONENTS ----------
@@ -732,6 +804,8 @@ export function useApi() {
     payments,
     motorcycle,
     maintenance,
+    maintenanceV2,
+    maintenanceTemplates,
     components,
     manuals,
     training,
