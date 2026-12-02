@@ -16,6 +16,9 @@ class MaintenanceWorkInput(BaseModel):
     schedule_mode: ScheduleMode = "inherit"
     planned_date: Optional[str] = None
     planned_mileage: Optional[int] = Field(None, ge=0, le=1_000_000)
+    completed_date: Optional[str] = None
+    completed_mileage: Optional[int] = Field(None, ge=0, le=1_000_000)
+    component_sync: Optional[Literal["confirm", "skip"]] = None
     repeat_enabled: bool = False
     repeat_interval_km: Optional[int] = Field(None, gt=0, le=1_000_000)
     repeat_interval_days: Optional[int] = Field(None, gt=0, le=36500)
@@ -34,7 +37,7 @@ class MaintenanceRecordCreate(BaseModel):
 
     motorcycle_id: int = Field(..., ge=1)
     title: str = Field(..., min_length=1, max_length=120)
-    status: Literal["planned"] = "planned"
+    status: Literal["planned", "completed"] = "planned"
     planned_date: Optional[str] = None
     planned_mileage: Optional[int] = Field(None, ge=0, le=1_000_000)
     comment: Optional[str] = None
