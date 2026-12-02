@@ -327,6 +327,20 @@ export function useApi() {
         `/v2/maintenance-records/${recordId}/works/${workId}/complete`,
         { method: 'POST', body: payload },
       )),
+    updateCompletedWork: (
+      recordId: number | string,
+      workId: number | string,
+      payload: { title: string; component_id?: number | null; kind: string; completed_date: string; completed_mileage?: number | null; cost: number; note?: string | null },
+    ) =>
+      request(() => baseFetch<MaintenanceRecord>(
+        `/v2/maintenance-records/${recordId}/works/${workId}`,
+        { method: 'PUT', body: payload },
+      )),
+    deleteCompletedWork: (recordId: number | string, workId: number | string) =>
+      request(() => baseFetch<MaintenanceRecord>(
+        `/v2/maintenance-records/${recordId}/works/${workId}`,
+        { method: 'DELETE' },
+      )),
     cancel: (id: number | string) =>
       request(() => baseFetch<MaintenanceRecord>(
         `/v2/maintenance-records/${id}/cancel`, { method: 'POST' },
