@@ -52,8 +52,14 @@ function localDateString(date = new Date()) {
   return `${year}-${month}-${day}`
 }
 function getDueStatus(record: MaintenanceRecord, work: MaintenanceRecordWork): 'overdue' | 'soon' | 'normal' {
-  const plannedDate = work.schedule_mode === 'custom' ? work.planned_date : record.planned_date
-  const plannedMileage = work.schedule_mode === 'custom' ? work.planned_mileage : record.planned_mileage
+  // A custom schedule overrides the record schedule only when its value is set.
+  // Empty custom fields must fall back to the maintenance record's shared deadline.
+  const plannedDate = work.schedule_mode === 'custom' && work.planned_date
+    ? work.planned_date
+    : record.planned_date
+  const plannedMileage = work.schedule_mode === 'custom' && work.planned_mileage != null
+    ? work.planned_mileage
+    : record.planned_mileage
   const todayDate = new Date(`${localDateString()}T00:00:00`)
   const dateDue = plannedDate ? new Date(`${plannedDate}T00:00:00`) : null
   const daysUntilDue = dateDue ? Math.ceil((dateDue.getTime() - todayDate.getTime()) / 86400000) : null
