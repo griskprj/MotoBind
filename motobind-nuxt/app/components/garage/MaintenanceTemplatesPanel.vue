@@ -65,6 +65,7 @@ function changeScope() {
   form.works = form.works.map(work => ({ ...work, component_id: null, component_template_key: '' }))
 }
 async function saveTemplate() {
+  const isEditing = Boolean(editing.value)
   if (!form.title.trim() || form.works.some(work => !work.title.trim())) {
     toast.error('Укажите название шаблона и всех работ')
     return
@@ -93,7 +94,7 @@ async function saveTemplate() {
     editorOpen.value = false
     resetForm()
     await load()
-    toast.success(editing.value ? 'Шаблон обновлён' : 'Шаблон создан')
+    toast.success(isEditing ? 'Шаблон обновлён' : 'Шаблон создан')
   } catch (error: any) {
     toast.error(error?.data?.message || error?.message || 'Не удалось сохранить шаблон')
   } finally {
@@ -164,7 +165,7 @@ onMounted(load)
         <header class="dialog-head"><h3>{{ editing ? 'Редактировать шаблон' : 'Новый шаблон' }}</h3><button type="button" class="icon-close" @click="editorOpen = false">×</button></header>
         <label>Название шаблона<input v-model="form.title" required maxlength="120" placeholder="Например, Подготовка к сезону" /></label>
         <label>Описание<textarea v-model="form.description" rows="2" placeholder="Для чего предназначен этот набор работ" /></label>
-        <label>Область применения<select v-model="form.scope" @change="changeScope"><option value="motorcycle">Только этот мотоцикл</option><option value="account">Для всех моих мотоциклов</option></select></label>
+        <label>Область применения<select v-model="form.scope" :disabled="!!editing" @change="changeScope"><option value="motorcycle">Только этот мотоцикл</option><option value="account">Для всех моих мотоциклов</option></select></label>
         <div class="works-title"><strong>Работы в шаблоне</strong><button type="button" class="text-action" @click="addWork">+ Добавить работу</button></div>
         <div v-for="(work, index) in form.works" :key="index" class="template-work">
           <label>Название<input v-model="work.title" required placeholder="Например, Замена моторного масла" /></label>
