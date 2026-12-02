@@ -13,6 +13,7 @@ from app.models.maintenance_v2 import (
     MaintenanceRecurrenceLink,
 )
 from app.models.motorcycle import Motorcycle
+from app.models.maintenance import Maintenance
 from app.models.maintenance_event import MaintenanceEvent, MaintenanceWork as LegacyMaintenanceWork, WorkKind as LegacyWorkKind
 from app.models.motorcycle_component import MotorcycleComponent
 from app.services.motorcycle_service import MotorcycleService
@@ -247,6 +248,111 @@ class MaintenanceV2Service:
     def _validate_mileage(value, label):
         if value is not None and (not isinstance(value, int) or value < 0):
             raise ValidationError(f"{label} должен быть неотрицательным целым числом")
+
+    @classmethod
+    def history_for_motorcycle(cls, user_id, motorcycle_id):
+        """Return a normalized, read-only timeline from all maintenance generations."""
+        moto = cls._get_motorcycle(user_id, motorcycle_id)
+        entries = []
+
+        records = (
+            MaintenanceRecord.query
+            .filter_by(user_id=user_id, motorcycle_id=motorcycle_id, status=MaintenanceRecordStatus.COMPLETED)
+            .order_by(MaintenanceRecord.completed_date.desc(), MaintenanceRecord.id.desc())
+            .all()
+        )
+        for record in records:
+            completed_works = [work for work in record.works if work.status == MaintenanceWorkStatus.COMPLETED]
+            date_value = record.completed_date or max(
+                (work.completed_date for work in completed_works if work.completed_date),
+                default=None,
+            )
+            mileage_values = [work.completed_mileage for work in completed_works]
+            mileage_value = record.completed_mileage
+            if mileage_value is None and mileage_values and all(value is not None for value in mileage_values):
+                mileage_value = max(mileage_values)
+            entries.append({
+                "id": f"record-{record.id}",
+                "source": "record",
+                "source_id": record.id,
+                "date": date_value.isoformat() if date_value else None,
+                "mileage": mileage_value,
+                "title": record.title,
+                "total_cost": record.total_cost or sum(work.cost or 0 for work in completed_works),
+                "comment": record.comment,
+                "works": [{
+                    "id": work.id,
+                    "component_id": work.component_id,
+                    "title": work.title,
+                    "kind": work.kind,
+                    "cost": work.cost or 0,
+                    "note": work.note,
+                    "date": work.completed_date.isoformat() if work.completed_date else None,
+                    "mileage": work.completed_mileage,
+                } for work in completed_works],
+                "created_at": record.created_at.isoformat() if record.created_at else None,
+            })
+
+        legacy_events = (
+            MaintenanceEvent.query
+            .filter_by(user_id=user_id, motorcycle_id=motorcycle_id)
+            .order_by(MaintenanceEvent.date.desc(), MaintenanceEvent.id.desc())
+            .all()
+        )
+        for event in legacy_events:
+            entries.append({
+                "id": f"event-{event.id}",
+                "source": "event",
+                "source_id": event.id,
+                "date": event.date.isoformat() if event.date else None,
+                "mileage": event.mileage,
+                "title": "Событие обслуживания",
+                "total_cost": event.total_cost or 0,
+                "comment": event.comment,
+                "works": [{
+                    "id": work.id,
+                    "component_id": work.component_id,
+                    "title": work.title or "Работа",
+                    "kind": work.kind,
+                    "cost": work.cost or 0,
+                    "note": work.note,
+                    "date": event.date.isoformat() if event.date else None,
+                    "mileage": event.mileage,
+                } for work in event.works],
+                "created_at": event.created_at.isoformat() if event.created_at else None,
+            })
+
+        legacy_maintenances = (
+            Maintenance.query
+            .filter_by(author_id=user_id, moto_id=motorcycle_id, status="completed")
+            .order_by(Maintenance.completed_date.desc(), Maintenance.id.desc())
+            .all()
+        )
+        for item in legacy_maintenances:
+            entries.append({
+                "id": f"legacy-{item.id}",
+                "source": "legacy",
+                "source_id": item.id,
+                "date": item.completed_date.isoformat() if item.completed_date else None,
+                "mileage": item.completed_mileage,
+                "title": item.title,
+                "total_cost": item.cost or 0,
+                "comment": item.description,
+                "works": [{
+                    "id": item.id,
+                    "component_id": None,
+                    "title": item.title,
+                    "kind": item.category or "other",
+                    "cost": item.cost or 0,
+                    "note": item.description,
+                    "date": item.completed_date.isoformat() if item.completed_date else None,
+                    "mileage": item.completed_mileage,
+                }],
+                "created_at": item.created_at.isoformat() if item.created_at else None,
+            })
+
+        entries.sort(key=lambda item: (item["date"] or "", item["created_at"] or ""), reverse=True)
+        return entries
 
     @classmethod
     def list_for_motorcycle(cls, user_id, motorcycle_id, status=None):
