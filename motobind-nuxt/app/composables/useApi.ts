@@ -34,7 +34,8 @@ import type {
   MaintenanceRecordCreate,
   MaintenanceRecordUpdate,
   MaintenanceTemplate,
-  MaintenanceTemplateInput
+  MaintenanceTemplateInput,
+  MotorcycleHistoryResponse
 } from '~/types'
 
 import { baseFetch, request } from '~/utils/api'
@@ -303,6 +304,10 @@ export function useApi() {
 
   // ---------- MAINTENANCE V2 ----------
   const maintenanceV2 = {
+    history: (motorcycleId: number | string) =>
+      request(() => baseFetch<MotorcycleHistoryResponse>(
+        `/v2/maintenance-records/motorcycle/${motorcycleId}/history`,
+      )),
     list: (motorcycleId: number | string, status?: string) =>
       request(() => baseFetch<MaintenanceRecord[]>(
         `/v2/maintenance-records/motorcycle/${motorcycleId}`,
