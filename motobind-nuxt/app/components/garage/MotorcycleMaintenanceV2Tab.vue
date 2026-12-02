@@ -230,6 +230,8 @@ onMounted(load)
       </BaseButton>
     </header>
 
+    <MaintenanceTemplatesPanel :motorcycle="motorcycle" :components="components" @applied="load" />
+
     <div v-if="loading" class="loading-state">Загружаем обслуживание…</div>
     <div v-else class="records-layout">
       <section class="records-section">
