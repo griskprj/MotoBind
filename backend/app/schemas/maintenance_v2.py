@@ -72,3 +72,15 @@ class MaintenanceRecordRepeat(BaseModel):
     planned_mileage: Optional[int] = Field(None, ge=0, le=1_000_000)
     comment: Optional[str] = None
     work_ids: Optional[list[int]] = None
+
+
+class MaintenanceCompletedWorkUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    title: str = Field(..., min_length=1, max_length=120)
+    component_id: Optional[int] = Field(None, ge=1)
+    kind: WorkKind = "other"
+    completed_date: str
+    completed_mileage: Optional[int] = Field(None, ge=0, le=1_000_000)
+    cost: int = Field(0, ge=0)
+    note: Optional[str] = None
