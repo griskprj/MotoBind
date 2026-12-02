@@ -42,6 +42,8 @@ class MaintenanceTemplateService:
 
     @classmethod
     def list_for_user(cls, user_id, motorcycle_id=None):
+        if motorcycle_id is not None:
+            MaintenanceV2Service._get_motorcycle(user_id, motorcycle_id)
         query = MaintenanceTemplate.query.filter_by(user_id=user_id)
         if motorcycle_id is not None:
             query = query.filter(
