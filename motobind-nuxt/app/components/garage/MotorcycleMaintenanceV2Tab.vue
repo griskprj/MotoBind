@@ -91,6 +91,30 @@ function nullableNumber(value: number | string | null | undefined): number | nul
 function statusLabel(status: MaintenanceRecord['status']) {
   return ({ planned: 'Запланировано', in_progress: 'В процессе', completed: 'Выполнено', cancelled: 'Отменено' })[status]
 }
+
+function recordStatusLabel(record: MaintenanceRecord) {
+  if (record.status !== 'planned') return statusLabel(record.status)
+
+  const dueStatuses = record.works
+    .filter(work => work.status !== 'completed')
+    .map(work => getDueStatus(record, work))
+
+  if (dueStatuses.includes('overdue')) return 'Пора выполнить'
+  if (dueStatuses.includes('soon')) return 'Скоро'
+  return 'Запланировано'
+}
+
+function recordStatusClass(record: MaintenanceRecord) {
+  if (record.status !== 'planned') return record.status === 'in_progress' ? 'status--progress' : 'status--planned'
+
+  const dueStatuses = record.works
+    .filter(work => work.status !== 'completed')
+    .map(work => getDueStatus(record, work))
+
+  if (dueStatuses.includes('overdue')) return 'status--overdue'
+  if (dueStatuses.includes('soon')) return 'status--soon'
+  return 'status--planned'
+}
 function addWork() {
   form.works.push({ title: '', component_id: null, kind: 'other', cost: 0, note: '', schedule_mode: 'inherit', planned_date: null, planned_mileage: null, repeat_enabled: false, repeat_interval_km: null, repeat_interval_days: null })
 }
@@ -307,7 +331,7 @@ watch(() => props.motorcycle.id, () => {
         <div v-if="!plannedRecords.length" class="empty-state">Плановых обслуживаний пока нет.</div>
         <article v-for="record in plannedRecords" :key="record.id" class="record-card">
           <div class="record-head">
-            <div><h4>{{ record.title }}</h4><span class="status status--planned">{{ statusLabel(record.status) }}</span></div>
+            <div><h4>{{ record.title }}</h4><span class="status" :class="recordStatusClass(record)">{{ recordStatusLabel(record) }}</span></div>
             <div class="record-actions"><button class="text-action" @click="openEdit(record)">Изменить</button><button class="text-action danger" @click="cancelRecord(record)">Отменить</button></div>
           </div>
           <div class="record-meta">
@@ -428,6 +452,9 @@ watch(() => props.motorcycle.id, () => {
 .record-head>strong { white-space:nowrap; }
 .status { display:inline-flex; padding:.2rem .5rem; border-radius:99px; font-size:.75rem; }
 .status--planned { background:var(--color-surface-secondary); color:var(--color-text-secondary); }
+.status--overdue { background:color-mix(in srgb, var(--color-danger) 12%, transparent); color:var(--color-danger); }
+.status--soon { background:color-mix(in srgb, var(--color-warning) 12%, transparent); color:var(--color-warning); }
+.status--progress { background:color-mix(in srgb, var(--color-brand) 12%, transparent); color:var(--color-brand); }
 .status--done,.done-label { color:var(--color-success); }
 .record-meta { display:flex; flex-wrap:wrap; gap:.8rem; margin:.8rem 0; color:var(--color-text-secondary); font-size:.82rem; }
 .work-list { list-style:none; padding:0; margin:0; }
