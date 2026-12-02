@@ -344,6 +344,22 @@ async function deleteCompletedWork(record: MaintenanceRecord, work: MaintenanceR
   }
 }
 
+async function deleteRecord(record: MaintenanceRecord) {
+  const hasGeneratedPlans = records.value.some(item => item.source_record_id === record.id)
+  const warning = hasGeneratedPlans
+    ? `Удалить обслуживание «${record.title}» вместе со всеми автоматически созданными на его основе планами?`
+    : `Полностью удалить обслуживание «${record.title}» и все его работы?`
+  if (!window.confirm(warning)) return
+  try {
+    await api.maintenanceV2.remove(record.id)
+    await load()
+    emit('updated')
+    toast.success('Обслуживание удалено')
+  } catch (error: any) {
+    toast.error(error?.data?.message || error?.message || 'Не удалось удалить обслуживание')
+  }
+}
+
 async function cancelRecord(record: MaintenanceRecord) {
   if (!window.confirm('Отменить это обслуживание?')) return
   try {
@@ -416,7 +432,7 @@ watch(() => props.motorcycle.id, () => {
         <article v-for="record in plannedRecords" :key="record.id" class="record-card">
           <div class="record-head">
             <div><h4>{{ record.title }}</h4><span class="status" :class="recordStatusClass(record)">{{ recordStatusLabel(record) }}</span></div>
-            <div class="record-actions"><button class="text-action" @click="openEdit(record)">Изменить</button><button class="text-action danger" @click="cancelRecord(record)">Отменить</button></div>
+            <div class="record-actions"><button class="text-action" @click="openEdit(record)">Изменить</button><button class="text-action danger" @click="cancelRecord(record)">Отменить</button><button class="text-action danger" @click="deleteRecord(record)">Удалить</button></div>
           </div>
           <div class="record-meta">
             <span v-if="record.planned_date"><i class="fa-regular fa-calendar"></i> {{ formatDate(record.planned_date) }}</span>
@@ -451,7 +467,7 @@ watch(() => props.motorcycle.id, () => {
         <div class="section-head"><h3>История</h3><span>{{ completedRecords.length }}</span></div>
         <div v-if="!completedRecords.length" class="empty-state">Завершённых обслуживаний пока нет.</div>
         <article v-for="record in completedRecords" :key="record.id" class="record-card history-card">
-          <div class="record-head"><div><h4>{{ record.title }}</h4><span class="status status--done">Выполнено</span></div><strong>{{ record.total_cost.toLocaleString('ru-RU') }} ₽</strong></div>
+          <div class="record-head"><div><h4>{{ record.title }}</h4><span class="status status--done">Выполнено</span></div><div class="record-actions"><strong>{{ record.total_cost.toLocaleString('ru-RU') }} ₽</strong><button class="text-action danger" @click="deleteRecord(record)">Удалить обслуживание</button></div></div>
           <div class="record-meta">
             <span><i class="fa-regular fa-calendar"></i> {{ formatDate(record.completed_date) }}</span>
             <span v-if="record.completed_mileage != null"><i class="fa-solid fa-gauge"></i> {{ formatMileage(record.completed_mileage) }}</span>
