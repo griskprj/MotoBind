@@ -20,6 +20,16 @@ const saving = ref(false)
 const showCreate = ref(false)
 const editingRecord = ref<MaintenanceRecord | null>(null)
 const completingWork = ref<{ record: MaintenanceRecord; work: MaintenanceRecordWork } | null>(null)
+const editingCompletedWork = ref<{ record: MaintenanceRecord; work: MaintenanceRecordWork } | null>(null)
+const completedWorkForm = reactive({
+  title: '',
+  component_id: null as number | null,
+  kind: 'other' as MaintenanceWorkInput['kind'],
+  completed_date: today,
+  completed_mileage: null as number | null,
+  cost: 0,
+  note: '',
+})
 
 const today = new Date().toISOString().slice(0, 10)
 const form = reactive({
@@ -284,6 +294,57 @@ async function completeSelectedWork() {
     saving.value = false
   }
 }
+function openCompletedWorkEdit(record: MaintenanceRecord, work: MaintenanceRecordWork) {
+  editingCompletedWork.value = { record, work }
+  completedWorkForm.title = work.title
+  completedWorkForm.component_id = work.component_id
+  completedWorkForm.kind = work.kind
+  completedWorkForm.completed_date = work.completed_date || today
+  completedWorkForm.completed_mileage = work.completed_mileage
+  completedWorkForm.cost = work.cost || 0
+  completedWorkForm.note = work.note || ''
+}
+
+async function saveCompletedWork() {
+  if (!editingCompletedWork.value) return
+  saving.value = true
+  try {
+    await api.maintenanceV2.updateCompletedWork(
+      editingCompletedWork.value.record.id,
+      editingCompletedWork.value.work.id,
+      {
+        title: completedWorkForm.title.trim(),
+        component_id: completedWorkForm.component_id,
+        kind: completedWorkForm.kind,
+        completed_date: completedWorkForm.completed_date,
+        completed_mileage: nullableNumber(completedWorkForm.completed_mileage),
+        cost: Number(completedWorkForm.cost || 0),
+        note: completedWorkForm.note || null,
+      },
+    )
+    editingCompletedWork.value = null
+    await load()
+    emit('updated')
+    toast.success('Выполненная работа обновлена')
+  } catch (error: any) {
+    toast.error(error?.data?.message || error?.message || 'Не удалось обновить работу')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function deleteCompletedWork(record: MaintenanceRecord, work: MaintenanceRecordWork) {
+  if (!window.confirm(`Удалить выполненную работу «${work.title}»? Связанный автоматически созданный план этой работы также будет удалён.`)) return
+  try {
+    await api.maintenanceV2.deleteCompletedWork(record.id, work.id)
+    await load()
+    emit('updated')
+    toast.success('Выполненная работа удалена')
+  } catch (error: any) {
+    toast.error(error?.data?.message || error?.message || 'Не удалось удалить работу')
+  }
+}
+
 async function cancelRecord(record: MaintenanceRecord) {
   if (!window.confirm('Отменить это обслуживание?')) return
   try {
@@ -410,6 +471,10 @@ watch(() => props.motorcycle.id, () => {
                 <small v-if="repeatIntervalLabel(work)" class="repeat-info"><i class="fa-solid fa-rotate"></i> Повтор: {{ repeatIntervalLabel(work) }}</small>
               </div>
               <span class="work-cost">{{ work.cost.toLocaleString('ru-RU') }} ₽</span>
+              <div class="record-actions">
+                <button class="text-action" @click="openCompletedWorkEdit(record, work)">Изменить</button>
+                <button class="text-action danger" @click="deleteCompletedWork(record, work)">Удалить</button>
+              </div>
             </li>
           </ul>
           <p v-if="record.comment" class="record-comment">{{ record.comment }}</p>
@@ -449,6 +514,34 @@ watch(() => props.motorcycle.id, () => {
         </div>
         <label>Комментарий<textarea v-model="form.comment" rows="2" placeholder="Дополнительная информация" /></label>
         <footer class="dialog-actions"><BaseButton variant="secondary" type="button" @click="closeEditor">Отмена</BaseButton><BaseButton variant="primary" type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : (editingRecord ? 'Сохранить изменения' : 'Создать обслуживание') }}</BaseButton></footer>
+      </form>
+    </div>
+
+    <div v-if="editingCompletedWork" class="modal-backdrop" @click.self="editingCompletedWork = null">
+      <form class="dialog compact-dialog" @submit.prevent="saveCompletedWork">
+        <header class="dialog-head"><h3>Редактировать выполненную работу</h3><button type="button" class="icon-close" @click="editingCompletedWork = null">×</button></header>
+        <label>Название работы<input v-model="completedWorkForm.title" required maxlength="120" /></label>
+        <label>Компонент
+          <select v-model.number="completedWorkForm.component_id">
+            <option :value="null">Без компонента</option>
+            <option v-for="component in components" :key="component.id" :value="component.id">{{ component.name }}</option>
+          </select>
+        </label>
+        <label>Тип работы
+          <select v-model="completedWorkForm.kind">
+            <option value="other">Другое</option><option value="replace">Замена</option><option value="inspect">Осмотр</option><option value="adjust">Регулировка</option><option value="repair">Ремонт</option>
+          </select>
+        </label>
+        <div class="form-grid">
+          <label>Дата выполнения<input v-model="completedWorkForm.completed_date" type="date" required /></label>
+          <label>Пробег, км<input v-model.number="completedWorkForm.completed_mileage" type="number" min="0" /></label>
+        </div>
+        <label>Стоимость, ₽<input v-model.number="completedWorkForm.cost" type="number" min="0" /></label>
+        <label>Комментарий<textarea v-model="completedWorkForm.note" rows="2" /></label>
+        <footer class="dialog-actions">
+          <BaseButton variant="secondary" type="button" @click="editingCompletedWork = null">Отмена</BaseButton>
+          <BaseButton variant="primary" type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : 'Сохранить' }}</BaseButton>
+        </footer>
       </form>
     </div>
 
