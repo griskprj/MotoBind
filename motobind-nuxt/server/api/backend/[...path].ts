@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   // Flask collection endpoints that are registered with a trailing slash,
   // otherwise Flask answers with an unnecessary 308 redirect.
   if (
-    /^motorcycle\\/\\d+\\/components$/.test(routePath) ||
+    /^motorcycle\/\d+\/components$/.test(routePath) ||
     routePath === 'v2/maintenance-templates'
   ) {
     path += '/'
