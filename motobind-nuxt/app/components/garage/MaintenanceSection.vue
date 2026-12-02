@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { Maintenance, MaintenanceEvent, Motorcycle, MotorcycleComponent } from '~/types'
+import type { Maintenance, MaintenanceEvent, Motorcycle, MotorcycleComponent, MaintenanceHistoryItem } from '~/types'
 
 const props = defineProps<{ motorcycle: Motorcycle }>()
 const emit = defineEmits<{ updated: [] }>()
@@ -68,11 +68,12 @@ async function loadComponents() {
 onMounted(() => {
   loadEvents()
   loadComponents()
+  loadHistory()
 })
 
 function openEventCreate() { editingEvent.value = null; isEventFormOpen.value = true }
 function openEventEdit(e: MaintenanceEvent) { selectedEvent.value = null; editingEvent.value = e; isEventFormOpen.value = true }
-function onEventFormDone() { isEventFormOpen.value = false; editingEvent.value = null; loadEvents(); emit('updated') }
+function onEventFormDone() { isEventFormOpen.value = false; editingEvent.value = null; loadEvents(); loadHistory(); emit('updated') }
 async function confirmDeleteEvent() {
   if (!deletingEvent.value) return
   try {
@@ -80,82 +81,72 @@ async function confirmDeleteEvent() {
     toast.success('Событие удалено')
     deletingEvent.value = null
     loadEvents()
+    loadHistory()
     emit('updated')
   } catch (e: any) {
     toast.error(e?.message || 'Не удалось удалить событие')
   }
 }
 
-// ОБЪЕДИНЕННЫЙ ТАЙМЛАЙН
-type TimelineItem =
-  | { source: 'legacy'; date: string; item: Maintenance }
-  | { source: 'event'; date: string; item: MaintenanceEvent }
+// ЕДИНАЯ ИСТОРИЯ: новые записи, старые события и legacy-ТО агрегируются backend.
+const historyItems = ref<MaintenanceHistoryItem[]>([])
+const historyLoading = ref(false)
+const selectedHistoryItem = ref<MaintenanceHistoryItem | null>(null)
 
-const combinedHistory = computed<TimelineItem[]>(() => {
-  const legacy: TimelineItem[] = (props.motorcycle.maintenances || [])
-    .filter((m) => m.status === 'completed')
-    .map((m) => ({ source: 'legacy', date: m.completed_date || m.created_at?.slice(0, 10) || '', item: m }))
-  const ev: TimelineItem[] = events.value.map((e) => ({ source: 'event', date: e.date, item: e }))
-  return [...legacy, ...ev].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-})
+async function loadHistory() {
+  historyLoading.value = true
+  try {
+    const response = await api.maintenanceV2.history(props.motorcycle.id)
+    historyItems.value = response.items || []
+  } catch (error) {
+    console.error('Не удалось загрузить историю мотоцикла', error)
+    historyItems.value = []
+    toast.error('Не удалось загрузить историю мотоцикла')
+  } finally {
+    historyLoading.value = false
+  }
+}
 
-const groupedHistory = computed<Record<string, TimelineItem[]>>(() => {
-  const groups: Record<string, TimelineItem[]> = {}
-  for (const it of combinedHistory.value) {
-    const year = it.date ? new Date(it.date).getFullYear().toString() : 'Без даты'
+// Старые события загружаются отдельно только для совместимости с их редактором.
+const combinedHistory = computed(() => historyItems.value)
+
+const groupedHistory = computed<Record<string, MaintenanceHistoryItem[]>>(() => {
+  const groups: Record<string, MaintenanceHistoryItem[]> = {}
+  for (const item of combinedHistory.value) {
+    const year = item.date ? new Date(item.date + 'T12:00:00').getFullYear().toString() : 'Без даты'
     if (!groups[year]) groups[year] = []
-    groups[year].push(it)
+    groups[year].push(item)
   }
   return groups
 })
 
-function onTimelineItemClick(entry: TimelineItem) {
-  if (entry.source === 'legacy') openDetails(entry.item)
-  else selectedEvent.value = entry.item
+function onTimelineItemClick(entry: MaintenanceHistoryItem) {
+  if (entry.source === 'event') {
+    selectedEvent.value = events.value.find(event => event.id === entry.source_id) || null
+    return
+  }
+  if (entry.source === 'legacy') {
+    const maintenance = (props.motorcycle.maintenances || []).find(item => item.id === entry.source_id)
+    if (maintenance) openDetails(maintenance)
+    return
+  }
+  selectedHistoryItem.value = entry
 }
 
-// СТАТИСТИКА
-function timelineCost(it: TimelineItem): number {
-  if (it.source === 'legacy') return it.item.cost || 0
-  return it.item.total_cost || 0
+function timelineCost(item: MaintenanceHistoryItem): number {
+  return item.total_cost || 0
 }
 
-function timelineMileage(it: TimelineItem): number | null {
-  if (it.source === 'legacy') return it.item.completed_mileage ?? null
-  return it.item.mileage ?? null
+function timelineMileage(item: MaintenanceHistoryItem): number | null {
+  return item.mileage ?? null
 }
 
-const stats = computed(() => {
-  let totalCost = 0
-  let totalEvents = 0
-  let lastMileage: number | null = null
-
-  for (const m of props.motorcycle.maintenances || []) {
-    if (m.status === 'completed' && m.cost) {
-      totalCost += m.cost
-    }
-  }
-
-  for (const e of events.value) {
-    totalCost += e.total_cost || 0
-  }
-
-  totalEvents = combinedHistory.value.length
-
-  for (const it of combinedHistory.value) {
-    const mil = timelineMileage(it)
-    if (mil != null) {
-      lastMileage = mil
-      break
-    }
-  }
-
-  return {
-    totalCost,
-    totalEvents,
-    currentMileage: props.motorcycle.mileage || lastMileage || 0,
-  }
-})
+// Сводка считается по тому же нормализованному набору, что и лента — без двойного подсчёта.
+const stats = computed(() => ({
+  totalCost: combinedHistory.value.reduce((sum, item) => sum + timelineCost(item), 0),
+  totalEvents: combinedHistory.value.length,
+  currentMileage: props.motorcycle.mileage || combinedHistory.value.find(item => item.mileage != null)?.mileage || 0,
+}))
 
 const costChartData = computed(() => {
   const monthsData: { label: string; value: number }[] = []
