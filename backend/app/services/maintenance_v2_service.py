@@ -480,10 +480,13 @@ class MaintenanceV2Service:
         work = next((item for item in record.works if item.id == work_id), None)
         if not work or work.status != MaintenanceWorkStatus.COMPLETED:
             raise NotFoundError("Выполненная работа не найдена")
-        if len(record.works) <= 1:
-            raise ValidationError("Нельзя удалить последнюю работу. Удалите обслуживание целиком")
 
-        affected = {work.component_id} if work.component_id else set()
+        affected = {item.component_id for item in record.works if item.component_id}
+        if len(record.works) == 1:
+            cls._delete_record_tree(record)
+            cls._recalculate_components(affected)
+            db.session.commit()
+            return None
         # Remove the generated follow-up operation as well, so it cannot outlive
         # the completed operation it was created from.
         for generated in list(work.generated_works):
@@ -670,13 +673,24 @@ class MaintenanceV2Service:
         return record
 
     @classmethod
-    def delete(cls, user_id, record_id):
-        record = cls._get_record(user_id, record_id)
-        if record.generated_records:
-            raise ValidationError("Сначала разберите планы, созданные повторением этого обслуживания")
-        affected = {work.component_id for work in record.works if work.component_id}
+    def _delete_record_tree(cls, record):
+        # Generated follow-up plans belong to the source maintenance history.
+        # Remove the whole chain when the source record is explicitly deleted.
+        for child in list(record.generated_records):
+            cls._delete_record_tree(child)
         db.session.delete(record)
         db.session.flush()
+
+    @classmethod
+    def delete(cls, user_id, record_id):
+        record = cls._get_record(user_id, record_id)
+        affected = set()
+        def collect(current):
+            affected.update(work.component_id for work in current.works if work.component_id)
+            for child in current.generated_records:
+                collect(child)
+        collect(record)
+        cls._delete_record_tree(record)
         cls._recalculate_components(affected)
         db.session.commit()
 
