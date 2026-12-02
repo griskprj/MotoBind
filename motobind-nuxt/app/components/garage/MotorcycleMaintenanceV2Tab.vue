@@ -311,7 +311,7 @@ onMounted(load)
           <button v-if="form.works.length > 1" type="button" class="text-action danger" @click="removeWork(index)">Удалить работу</button>
         </div>
         <label>Комментарий<textarea v-model="form.comment" rows="2" placeholder="Дополнительная информация" /></label>
-        <footer class="dialog-actions"><BaseButton variant="secondary" type="button" @click="showCreate = false">Отмена</BaseButton><BaseButton variant="primary" type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : 'Создать обслуживание' }}</BaseButton></footer>
+        <footer class="dialog-actions"><BaseButton variant="secondary" type="button" @click="closeEditor">Отмена</BaseButton><BaseButton variant="primary" type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : (editingRecord ? 'Сохранить изменения' : 'Создать обслуживание') }}</BaseButton></footer>
       </form>
     </div>
 
