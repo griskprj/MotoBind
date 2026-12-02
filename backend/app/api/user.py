@@ -111,13 +111,23 @@ def unsubscribe_from_newsletter():
     data = request.get_json(silent=True) or {}
     token = data.get('token')
     if not token:
-        raise ValidationError("Токен обязателен")
+        current_app.logger.warning(
+            "Newsletter unsubscribe rejected: token is missing (path=%s)",
+            request.path,
+        )
+        return jsonify({"error": "Токен не передан"}), 400
 
     serializer = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
     try:
         email = serializer.loads(token, salt='unsubscribe', max_age=31536000)
-    except Exception:
-        raise ValidationError("Недействительная ссылка")
+    except Exception as error:
+        current_app.logger.warning(
+            "Newsletter unsubscribe rejected: invalid or expired token "
+            "(path=%s, error_type=%s)",
+            request.path,
+            type(error).__name__,
+        )
+        return jsonify({"error": "Ссылка недействительна или срок её действия истёк"}), 400
 
     user_obj = UserService.get_user_by_email(email=email)
     if user_obj:
