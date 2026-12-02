@@ -116,12 +116,21 @@ class MaintenanceV2Service:
             raise ValidationError("Название обслуживания обязательно")
 
         status = payload.get("status", MaintenanceRecordStatus.PLANNED)
-        if status != MaintenanceRecordStatus.PLANNED:
-            raise ValidationError("На первом этапе новые записи создаются как планы")
+        if status not in (MaintenanceRecordStatus.PLANNED, MaintenanceRecordStatus.COMPLETED):
+            raise ValidationError("Недопустимый статус нового обслуживания")
 
         record_date = cls._parse_date(payload.get("planned_date"), "планирования")
         record_mileage = payload.get("planned_mileage")
         cls._validate_mileage(record_mileage, "Плановый пробег")
+        if status == MaintenanceRecordStatus.COMPLETED and (record_date or record_mileage is not None):
+            raise ValidationError("Для выполненного обслуживания используйте фактические данные отдельных работ")
+        if status == MaintenanceRecordStatus.PLANNED and any(
+            item.get("completed_date") or item.get("completed_mileage") is not None
+            for item in works_data
+        ):
+            raise ValidationError("В плановом обслуживании нельзя указывать фактические данные")
+        if status == MaintenanceRecordStatus.COMPLETED and any(not item.get("completed_date") for item in works_data):
+            raise ValidationError("Для каждой выполненной работы укажите фактическую дату")
 
         template_id = payload.get("template_id")
         if template_id is not None:
@@ -135,7 +144,7 @@ class MaintenanceV2Service:
             motorcycle_id=moto.id,
             user_id=user_id,
             title=title,
-            status=MaintenanceRecordStatus.PLANNED,
+            status=status,
             planned_date=record_date,
             planned_mileage=record_mileage,
             total_cost=0,
@@ -146,14 +155,30 @@ class MaintenanceV2Service:
         db.session.flush()
 
         for item in works_data:
-            cls._add_work(record, item)
+            cls._add_work(
+                record,
+                item,
+                completed=(status == MaintenanceRecordStatus.COMPLETED),
+            )
 
         record.total_cost = sum(work.cost or 0 for work in record.works)
+        if status == MaintenanceRecordStatus.COMPLETED:
+            db.session.flush()
+            dates = [work.completed_date for work in record.works if work.completed_date]
+            mileages = [work.completed_mileage for work in record.works]
+            record.completed_date = max(dates) if dates else None
+            record.completed_mileage = max(mileages) if mileages and all(value is not None for value in mileages) else None
+            for work, item in zip(record.works, works_data):
+                cls._sync_component_for_work(work, item.get("component_sync"))
+            if record.completed_mileage is not None and record.completed_mileage > (moto.mileage or 0):
+                MotorcycleService.set_mileage(moto, record.completed_mileage)
+            cls._generate_recurrence(record)
+
         db.session.commit()
         return record
 
     @classmethod
-    def _add_work(cls, record, item, source_work_id=None):
+    def _add_work(cls, record, item, source_work_id=None, completed=False):
         title = (item.get("title") or "").strip()
         if not title:
             raise ValidationError("У каждой работы должно быть название")
@@ -186,16 +211,27 @@ class MaintenanceV2Service:
         if item.get("repeat_enabled") and repeat_km is None and repeat_days is None:
             raise ValidationError("Для повторения укажите интервал по пробегу или времени")
 
+        completed_date = cls._parse_date(item.get("completed_date"), "выполнения") if completed else None
+        completed_mileage = item.get("completed_mileage") if completed else None
+        cls._validate_mileage(completed_mileage, "Фактический пробег")
+        if completed and item.get("repeat_enabled"):
+            if item.get("repeat_interval_days") and completed_date is None:
+                raise ValidationError("Для повторения по времени укажите фактическую дату")
+            if item.get("repeat_interval_km") and completed_mileage is None:
+                raise ValidationError("Для повторения по пробегу укажите фактический пробег")
+
         work = MaintenanceRecordWork(
             record_id=record.id,
             component_id=component.id if component else None,
             title=title,
             category=(item.get("category") or "other"),
             kind=kind,
-            status=MaintenanceWorkStatus.PLANNED,
+            status=MaintenanceWorkStatus.COMPLETED if completed else MaintenanceWorkStatus.PLANNED,
             schedule_mode=schedule_mode,
             planned_date=planned_date,
             planned_mileage=planned_mileage,
+            completed_date=completed_date,
+            completed_mileage=completed_mileage,
             repeat_enabled=bool(item.get("repeat_enabled", False)),
             repeat_interval_km=repeat_km,
             repeat_interval_days=repeat_days,
