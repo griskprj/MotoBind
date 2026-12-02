@@ -30,9 +30,9 @@ function openEdit(m: Maintenance) { selectedMaintenance.value = null; editingMai
 function openDetails(m: Maintenance) { selectedMaintenance.value = m }
 function openComplete(m: Maintenance) { selectedMaintenance.value = null; completingMaintenance.value = m }
 function openDelete(m: Maintenance) { selectedMaintenance.value = null; deletingMaintenance.value = m }
-function onFormDone() { editingMaintenance.value = null; emit('updated') }
-function onCompleted() { completingMaintenance.value = null; emit('updated') }
-function onDeleteDone() { deletingMaintenance.value = null; emit('updated') }
+function onFormDone() { editingMaintenance.value = null; loadHistory(); emit('updated') }
+function onCompleted() { completingMaintenance.value = null; loadHistory(); emit('updated') }
+function onDeleteDone() { deletingMaintenance.value = null; loadHistory(); emit('updated') }
 
 // EVENTS
 const events = ref<MaintenanceEvent[]>([])
@@ -213,7 +213,7 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
     <BaseModal v-if="editingMaintenance" title="Редактировать запись" @close="editingMaintenance = null">
       <MaintenanceForm :motorcycles="[motorcycle]" :default-motorcycle-id="motorcycle.id" :initial-data="editingMaintenance" @updated="onFormDone" @cancel="editingMaintenance = null" />
     </BaseModal>
-    <MaintenanceDetailsModal v-if="selectedMaintenance" :maintenance="{ ...selectedMaintenance, motorcycle: motorcycle }" @close="selectedMaintenance = null" @updated="emit('updated'); selectedMaintenance = null" @edit="openEdit(selectedMaintenance!)" @complete="openComplete(selectedMaintenance!)" @delete="openDelete(selectedMaintenance!)" />
+    <MaintenanceDetailsModal v-if="selectedMaintenance" :maintenance="{ ...selectedMaintenance, motorcycle: motorcycle }" @close="selectedMaintenance = null" @updated="loadHistory(); emit('updated'); selectedMaintenance = null" @edit="openEdit(selectedMaintenance!)" @complete="openComplete(selectedMaintenance!)" @delete="openDelete(selectedMaintenance!)" />
     <CompleteMaintenanceModal v-if="completingMaintenance" :maintenance="completingMaintenance" @close="completingMaintenance = null" @completed="onCompleted" />
     <DeleteMaintenanceModal v-if="deletingMaintenance" :maintenance="deletingMaintenance" @close="deletingMaintenance = null" @deleted="onDeleteDone" />
 
