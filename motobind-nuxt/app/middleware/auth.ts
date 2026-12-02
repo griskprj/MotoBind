@@ -5,7 +5,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
     await auth.fetchUser()
   }
 
-  if (!auth.isAuthenticated) {
+  // A 429 from /auth/me is a temporary rate limit, not a confirmed guest session.
+  if (auth.status !== 'unavailable' && !auth.isAuthenticated) {
     return navigateTo({
       path: '/login',
       query: { redirect: to.fullPath },
