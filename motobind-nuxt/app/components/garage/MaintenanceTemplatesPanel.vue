@@ -117,6 +117,11 @@ function openApply(template: MaintenanceTemplate) {
   applyForm.planned_mileage = props.motorcycle.mileage ?? null
   applyForm.comment = ''
 }
+function nullableNumber(value: number | string | null | undefined): number | null {
+  if (value === '' || value == null) return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
 async function applyTemplate() {
   if (!applying.value) return
   saving.value = true
@@ -124,7 +129,7 @@ async function applyTemplate() {
     await api.maintenanceTemplates.apply(applying.value.id, {
       motorcycle_id: props.motorcycle.id,
       planned_date: applyForm.planned_date || null,
-      planned_mileage: applyForm.planned_mileage,
+      planned_mileage: nullableNumber(applyForm.planned_mileage),
       comment: applyForm.comment.trim() || null,
     })
     applying.value = null
