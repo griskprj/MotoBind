@@ -1,0 +1,443 @@
+from datetime import date, datetime, timedelta, timezone
+
+from sqlalchemy import select
+
+from app.exceptions import ForbiddenError, NotFoundError, ValidationError
+from app.extensions import db
+from app.models.maintenance_v2 import (
+    MaintenanceRecord,
+    MaintenanceRecordStatus,
+    MaintenanceRecordWork,
+    MaintenanceWorkKind,
+    MaintenanceWorkStatus,
+    MaintenanceScheduleMode,
+    MaintenanceRecurrenceLink,
+)
+from app.models.motorcycle import Motorcycle
+from app.models.motorcycle_component import MotorcycleComponent
+from app.services.motorcycle_service import MotorcycleService
+
+
+class MaintenanceV2Service:
+    """Business logic for unified maintenance records."""
+
+    @staticmethod
+    def _parse_date(value, field_name):
+        if value is None or value == "":
+            return None
+        if isinstance(value, date) and not isinstance(value, datetime):
+            return value
+        try:
+            return datetime.strptime(value, "%Y-%m-%d").date()
+        except (TypeError, ValueError):
+            raise ValidationError(f"Некорректная дата {field_name}. Используйте ГГГГ-ММ-ДД")
+
+    @staticmethod
+    def _get_motorcycle(user_id, motorcycle_id):
+        moto = db.session.get(Motorcycle, motorcycle_id)
+        if not moto:
+            raise NotFoundError("Мотоцикл не найден")
+        if moto.owner_id != user_id:
+            raise ForbiddenError("Вы не являетесь владельцем этого мотоцикла")
+        return moto
+
+    @staticmethod
+    def _get_record(user_id, record_id):
+        record = db.session.get(MaintenanceRecord, record_id)
+        if not record:
+            raise NotFoundError("Обслуживание не найдено")
+        if record.user_id != user_id:
+            raise ForbiddenError("Нет доступа к этому обслуживанию")
+        return record
+
+    @staticmethod
+    def _resolve_component(moto_id, component_id):
+        if component_id is None:
+            return None
+        component = db.session.get(MotorcycleComponent, component_id)
+        if not component or component.motorcycle_id != moto_id:
+            raise ValidationError("Компонент не принадлежит выбранному мотоциклу")
+        return component
+
+    @staticmethod
+    def _serialize_work(work):
+        return {
+            "id": work.id,
+            "record_id": work.record_id,
+            "component_id": work.component_id,
+            "title": work.title,
+            "category": work.category,
+            "kind": work.kind,
+            "status": work.status,
+            "schedule_mode": work.schedule_mode,
+            "planned_date": work.planned_date.isoformat() if work.planned_date else None,
+            "planned_mileage": work.planned_mileage,
+            "completed_date": work.completed_date.isoformat() if work.completed_date else None,
+            "completed_mileage": work.completed_mileage,
+            "repeat_enabled": work.repeat_enabled,
+            "repeat_interval_km": work.repeat_interval_km,
+            "repeat_interval_days": work.repeat_interval_days,
+            "cost": work.cost,
+            "note": work.note,
+            "source_work_id": work.source_work_id,
+        }
+
+    @classmethod
+    def serialize(cls, record):
+        return {
+            "id": record.id,
+            "motorcycle_id": record.motorcycle_id,
+            "user_id": record.user_id,
+            "title": record.title,
+            "status": record.status,
+            "planned_date": record.planned_date.isoformat() if record.planned_date else None,
+            "planned_mileage": record.planned_mileage,
+            "completed_date": record.completed_date.isoformat() if record.completed_date else None,
+            "completed_mileage": record.completed_mileage,
+            "total_cost": record.total_cost,
+            "comment": record.comment,
+            "source_record_id": record.source_record_id,
+            "template_id": record.template_id,
+            "created_at": record.created_at.isoformat() if record.created_at else None,
+            "updated_at": record.updated_at.isoformat() if record.updated_at else None,
+            "cancelled_at": record.cancelled_at.isoformat() if record.cancelled_at else None,
+            "works": [cls._serialize_work(work) for work in record.works],
+        }
+
+    @classmethod
+    def create(cls, user_id, payload):
+        moto = cls._get_motorcycle(user_id, payload["motorcycle_id"])
+        works_data = payload.get("works") or []
+        if not works_data:
+            raise ValidationError("Добавьте хотя бы одну работу")
+
+        title = (payload.get("title") or "").strip()
+        if not title:
+            raise ValidationError("Название обслуживания обязательно")
+
+        status = payload.get("status", MaintenanceRecordStatus.PLANNED)
+        if status != MaintenanceRecordStatus.PLANNED:
+            raise ValidationError("На первом этапе новые записи создаются как планы")
+
+        record_date = cls._parse_date(payload.get("planned_date"), "планирования")
+        record_mileage = payload.get("planned_mileage")
+        cls._validate_mileage(record_mileage, "Плановый пробег")
+
+        record = MaintenanceRecord(
+            motorcycle_id=moto.id,
+            user_id=user_id,
+            title=title,
+            status=MaintenanceRecordStatus.PLANNED,
+            planned_date=record_date,
+            planned_mileage=record_mileage,
+            total_cost=0,
+            comment=payload.get("comment"),
+            template_id=payload.get("template_id"),
+        )
+        db.session.add(record)
+        db.session.flush()
+
+        for item in works_data:
+            cls._add_work(record, item)
+
+        record.total_cost = sum(work.cost or 0 for work in record.works)
+        db.session.commit()
+        return record
+
+    @classmethod
+    def _add_work(cls, record, item, source_work_id=None):
+        title = (item.get("title") or "").strip()
+        if not title:
+            raise ValidationError("У каждой работы должно быть название")
+
+        kind = item.get("kind") or MaintenanceWorkKind.OTHER
+        if kind not in MaintenanceWorkKind.ALL:
+            raise ValidationError("Недопустимый тип работы")
+
+        schedule_mode = item.get("schedule_mode") or MaintenanceScheduleMode.INHERIT
+        if schedule_mode not in MaintenanceScheduleMode.ALL:
+            raise ValidationError("Недопустимый режим срока")
+
+        component = cls._resolve_component(record.motorcycle_id, item.get("component_id"))
+        planned_date = cls._parse_date(item.get("planned_date"), "работы")
+        planned_mileage = item.get("planned_mileage")
+        if schedule_mode == MaintenanceScheduleMode.INHERIT:
+            planned_date = record.planned_date
+            planned_mileage = record.planned_mileage
+        cls._validate_mileage(planned_mileage, "Плановый пробег")
+
+        cost = item.get("cost", 0) or 0
+        repeat_km = item.get("repeat_interval_km")
+        repeat_days = item.get("repeat_interval_days")
+        if cost < 0:
+            raise ValidationError("Стоимость не может быть отрицательной")
+        if repeat_km is not None and repeat_km <= 0:
+            raise ValidationError("Интервал по пробегу должен быть больше нуля")
+        if repeat_days is not None and repeat_days <= 0:
+            raise ValidationError("Интервал по дням должен быть больше нуля")
+        if item.get("repeat_enabled") and repeat_km is None and repeat_days is None:
+            raise ValidationError("Для повторения укажите интервал по пробегу или времени")
+
+        work = MaintenanceRecordWork(
+            record_id=record.id,
+            component_id=component.id if component else None,
+            title=title,
+            category=(item.get("category") or "other"),
+            kind=kind,
+            status=MaintenanceWorkStatus.PLANNED,
+            schedule_mode=schedule_mode,
+            planned_date=planned_date,
+            planned_mileage=planned_mileage,
+            repeat_enabled=bool(item.get("repeat_enabled", False)),
+            repeat_interval_km=repeat_km,
+            repeat_interval_days=repeat_days,
+            cost=cost,
+            note=item.get("note"),
+            source_work_id=source_work_id,
+        )
+        db.session.add(work)
+        return work
+
+    @staticmethod
+    def _validate_mileage(value, label):
+        if value is not None and (not isinstance(value, int) or value < 0):
+            raise ValidationError(f"{label} должен быть неотрицательным целым числом")
+
+    @classmethod
+    def list_for_motorcycle(cls, user_id, motorcycle_id, status=None):
+        cls._get_motorcycle(user_id, motorcycle_id)
+        query = MaintenanceRecord.query.filter_by(
+            user_id=user_id, motorcycle_id=motorcycle_id
+        )
+        if status:
+            if status not in MaintenanceRecordStatus.ALL:
+                raise ValidationError("Недопустимый статус обслуживания")
+            query = query.filter_by(status=status)
+        return query.order_by(MaintenanceRecord.created_at.desc(), MaintenanceRecord.id.desc()).all()
+
+    @classmethod
+    def get(cls, user_id, record_id):
+        return cls._get_record(user_id, record_id)
+
+    @classmethod
+    def update(cls, user_id, record_id, payload):
+        record = cls._get_record(user_id, record_id)
+        if record.status in (MaintenanceRecordStatus.COMPLETED, MaintenanceRecordStatus.CANCELLED):
+            raise ValidationError("Завершённое или отменённое обслуживание нельзя редактировать")
+
+        if "title" in payload:
+            title = (payload["title"] or "").strip()
+            if not title:
+                raise ValidationError("Название обслуживания обязательно")
+            record.title = title
+        if "comment" in payload:
+            record.comment = payload["comment"]
+        if "planned_date" in payload:
+            record.planned_date = cls._parse_date(payload["planned_date"], "планирования")
+        if "planned_mileage" in payload:
+            cls._validate_mileage(payload["planned_mileage"], "Плановый пробег")
+            record.planned_mileage = payload["planned_mileage"]
+
+        if "works" in payload:
+            items = payload["works"] or []
+            if not items:
+                raise ValidationError("Обслуживание должно содержать хотя бы одну работу")
+            existing_components = {w.component_id for w in record.works if w.component_id}
+            for work in list(record.works):
+                db.session.delete(work)
+            db.session.flush()
+            for item in items:
+                cls._add_work(record, item)
+            record.total_cost = sum(work.cost or 0 for work in record.works)
+        else:
+            for work in record.works:
+                if work.schedule_mode == MaintenanceScheduleMode.INHERIT:
+                    work.planned_date = record.planned_date
+                    work.planned_mileage = record.planned_mileage
+
+        record.updated_at = datetime.now(timezone.utc)
+        db.session.commit()
+        return record
+
+    @classmethod
+    def complete_work(cls, user_id, record_id, work_id, payload):
+        record = cls._get_record(user_id, record_id)
+        if record.status == MaintenanceRecordStatus.CANCELLED:
+            raise ValidationError("Нельзя выполнять отменённое обслуживание")
+        work = next((item for item in record.works if item.id == work_id), None)
+        if not work:
+            raise NotFoundError("Работа не найдена в этом обслуживании")
+        if work.status == MaintenanceWorkStatus.COMPLETED:
+            raise ValidationError("Работа уже отмечена выполненной")
+
+        completed_date = cls._parse_date(payload.get("completed_date"), "выполнения")
+        completed_mileage = payload.get("completed_mileage")
+        cls._validate_mileage(completed_mileage, "Фактический пробег")
+        if work.repeat_enabled and work.repeat_interval_days and completed_date is None:
+            raise ValidationError("Для повторения по времени укажите фактическую дату")
+        if work.repeat_enabled and work.repeat_interval_km and completed_mileage is None:
+            raise ValidationError("Для повторения по пробегу укажите фактический пробег")
+
+        cost = payload.get("cost", work.cost)
+        if cost is not None and cost < 0:
+            raise ValidationError("Стоимость не может быть отрицательной")
+
+        work.completed_date = completed_date
+        work.completed_mileage = completed_mileage
+        work.cost = cost or 0
+        work.status = MaintenanceWorkStatus.COMPLETED
+        work.updated_at = datetime.now(timezone.utc)
+
+        moto = cls._get_motorcycle(user_id, record.motorcycle_id)
+        if completed_mileage is not None and completed_mileage > (moto.mileage or 0):
+            MotorcycleService.set_mileage(moto, completed_mileage)
+
+        cls._sync_component_for_work(work, payload.get("component_sync"))
+        record.total_cost = sum(item.cost or 0 for item in record.works)
+
+        if all(item.status == MaintenanceWorkStatus.COMPLETED for item in record.works):
+            record.status = MaintenanceRecordStatus.COMPLETED
+            dates = [item.completed_date for item in record.works if item.completed_date]
+            mileages = [item.completed_mileage for item in record.works]
+            record.completed_date = max(dates) if dates else None
+            record.completed_mileage = max(mileages) if mileages and all(v is not None for v in mileages) else None
+            cls._generate_recurrence(record)
+        else:
+            record.status = MaintenanceRecordStatus.IN_PROGRESS
+
+        record.updated_at = datetime.now(timezone.utc)
+        db.session.commit()
+        return record
+
+    @classmethod
+    def _generate_recurrence(cls, source_record):
+        repeat_works = [work for work in source_record.works if work.repeat_enabled]
+        if not repeat_works:
+            return None
+
+        # The whole source record is completed before a successor plan is generated.
+        generation = 1
+        successor_ids = {
+            link.source_work_id
+            for link in MaintenanceRecurrenceLink.query.filter(
+                MaintenanceRecurrenceLink.source_work_id.in_([w.id for w in repeat_works])
+            ).all()
+        }
+        pending = [work for work in repeat_works if work.id not in successor_ids]
+        if not pending:
+            return None
+
+        successor = MaintenanceRecord(
+            motorcycle_id=source_record.motorcycle_id,
+            user_id=source_record.user_id,
+            title=source_record.title,
+            status=MaintenanceRecordStatus.PLANNED,
+            source_record_id=source_record.id,
+            comment=source_record.comment,
+            total_cost=0,
+        )
+        db.session.add(successor)
+        db.session.flush()
+
+        for source_work in pending:
+            next_date = (
+                source_work.completed_date + timedelta(days=source_work.repeat_interval_days)
+                if source_work.repeat_interval_days and source_work.completed_date else None
+            )
+            next_mileage = (
+                source_work.completed_mileage + source_work.repeat_interval_km
+                if source_work.repeat_interval_km and source_work.completed_mileage is not None else None
+            )
+            generated = cls._add_work(
+                successor,
+                {
+                    "component_id": source_work.component_id,
+                    "title": source_work.title,
+                    "category": source_work.category,
+                    "kind": source_work.kind,
+                    "schedule_mode": MaintenanceScheduleMode.CUSTOM,
+                    "planned_date": next_date.isoformat() if next_date else None,
+                    "planned_mileage": next_mileage,
+                    "repeat_enabled": source_work.repeat_enabled,
+                    "repeat_interval_km": source_work.repeat_interval_km,
+                    "repeat_interval_days": source_work.repeat_interval_days,
+                    "cost": 0,
+                    "note": source_work.note,
+                },
+                source_work_id=source_work.id,
+            )
+            db.session.flush()
+            db.session.add(MaintenanceRecurrenceLink(
+                source_work_id=source_work.id,
+                generated_work_id=generated.id,
+                generation=generation,
+            ))
+        successor.total_cost = 0
+        return successor
+
+    @classmethod
+    def _sync_component_for_work(cls, work, choice):
+        if not work.component_id:
+            return
+        component = db.session.get(MotorcycleComponent, work.component_id)
+        if not component:
+            return
+        should_sync = work.kind == MaintenanceWorkKind.REPLACE
+        if work.kind in (MaintenanceWorkKind.ADJUST, MaintenanceWorkKind.REPAIR):
+            should_sync = choice == "confirm"
+        if not should_sync:
+            return
+        component.last_service_date = work.completed_date
+        component.last_service_mileage = work.completed_mileage
+
+    @classmethod
+    def cancel(cls, user_id, record_id):
+        record = cls._get_record(user_id, record_id)
+        if record.status == MaintenanceRecordStatus.COMPLETED:
+            raise ValidationError("Выполненное обслуживание нельзя отменить")
+        if record.status == MaintenanceRecordStatus.CANCELLED:
+            return record
+        record.status = MaintenanceRecordStatus.CANCELLED
+        record.cancelled_at = datetime.now(timezone.utc)
+        record.updated_at = datetime.now(timezone.utc)
+        db.session.commit()
+        return record
+
+    @classmethod
+    def delete(cls, user_id, record_id):
+        record = cls._get_record(user_id, record_id)
+        if record.generated_records:
+            raise ValidationError("Сначала разберите планы, созданные повторением этого обслуживания")
+        affected = {work.component_id for work in record.works if work.component_id}
+        db.session.delete(record)
+        db.session.flush()
+        cls._recalculate_components(affected)
+        db.session.commit()
+
+    @classmethod
+    def _recalculate_components(cls, component_ids):
+        for component_id in component_ids:
+            component = db.session.get(MotorcycleComponent, component_id)
+            if not component:
+                continue
+            latest = (
+                db.session.query(MaintenanceRecordWork)
+                .join(MaintenanceRecord)
+                .filter(
+                    MaintenanceRecordWork.component_id == component_id,
+                    MaintenanceRecordWork.kind == MaintenanceWorkKind.REPLACE,
+                    MaintenanceRecordWork.status == MaintenanceWorkStatus.COMPLETED,
+                    MaintenanceRecord.status == MaintenanceRecordStatus.COMPLETED,
+                )
+                .order_by(
+                    MaintenanceRecordWork.completed_date.desc(),
+                    MaintenanceRecordWork.id.desc(),
+                )
+                .first()
+            )
+            if latest:
+                component.last_service_date = latest.completed_date
+                component.last_service_mileage = latest.completed_mileage
+            else:
+                component.last_service_date = None
+                component.last_service_mileage = None
