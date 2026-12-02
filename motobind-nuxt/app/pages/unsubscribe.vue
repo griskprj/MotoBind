@@ -46,8 +46,8 @@ const errorMessage = ref('')
 const isLoading = ref(false)
 
 onMounted(() => {
-    if(route.query.token) {
-        token.value = route.query.token as string
+    if(route.params.token || route.query.token) {
+        token.value = (route.params.token || route.query.token) as string
     } else {
         status.value = 'error'
         errorMessage.value = 'Ссылка недействительная'
@@ -61,7 +61,7 @@ const unsubscribe = async () => {
     status.value = 'loading'
 
     try {
-        await $fetch('/api/user/unsubscribe', {
+        await $fetch('/api/backend/user/unsubscribe', {
             method: 'POST',
             body: { token: token.value },
         })
