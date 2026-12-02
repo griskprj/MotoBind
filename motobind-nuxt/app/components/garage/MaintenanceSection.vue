@@ -162,7 +162,7 @@ const costChartData = computed(() => {
     if (!it.date) continue
     const cost = timelineCost(it)
     if (!cost) continue
-    const d = new Date(it.date)
+    const d = new Date(it.date + 'T12:00:00')
     const label = d.toLocaleString('ru-RU', { month: 'short' })
     const monthObj = monthsData.find((m) => m.label === label)
     if (monthObj) monthObj.value += cost
@@ -172,18 +172,19 @@ const costChartData = computed(() => {
 })
 
 function formatDate(dateStr?: string | null) {
-  if (!dateStr) return ''
-  return new Date(dateStr).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
+  if (!dateStr) return 'Без даты'
+  const [year, month, day] = dateStr.slice(0, 10).split('-').map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-function eventTitle(e: MaintenanceEvent): string {
-  const titles = e.works.map((w) => w.title).filter((t): t is string => !!t)
-  return titles.length ? titles.join(' · ') : 'Событие обслуживания'
+function historySubtitle(item: MaintenanceHistoryItem) {
+  const works = item.works.length
+  const label = works === 1 ? '1 работа' : `${works} работ`
+  return item.comment || label
 }
 
-function eventSubtitle(e: MaintenanceEvent): string {
-  if (e.comment) return e.comment
-  return `${e.works.length} работ`
+function historySourceLabel(source: MaintenanceHistoryItem['source']) {
+  return ({ record: 'обслуживание', event: 'событие', legacy: 'старая запись' })[source]
 }
 </script>
 
@@ -215,6 +216,22 @@ function eventSubtitle(e: MaintenanceEvent): string {
     <MaintenanceDetailsModal v-if="selectedMaintenance" :maintenance="{ ...selectedMaintenance, motorcycle: motorcycle }" @close="selectedMaintenance = null" @updated="emit('updated'); selectedMaintenance = null" @edit="openEdit(selectedMaintenance!)" @complete="openComplete(selectedMaintenance!)" @delete="openDelete(selectedMaintenance!)" />
     <CompleteMaintenanceModal v-if="completingMaintenance" :maintenance="completingMaintenance" @close="completingMaintenance = null" @completed="onCompleted" />
     <DeleteMaintenanceModal v-if="deletingMaintenance" :maintenance="deletingMaintenance" @close="deletingMaintenance = null" @deleted="onDeleteDone" />
+
+    <BaseModal v-if="selectedHistoryItem" :title="selectedHistoryItem.title" @close="selectedHistoryItem = null">
+      <div class="history-details">
+        <div class="history-detail-meta">
+          <span>{{ formatDate(selectedHistoryItem.date) }}</span>
+          <span v-if="selectedHistoryItem.mileage != null">{{ selectedHistoryItem.mileage.toLocaleString('ru-RU') }} км</span>
+          <strong>{{ selectedHistoryItem.total_cost.toLocaleString('ru-RU') }} ₽</strong>
+        </div>
+        <p v-if="selectedHistoryItem.comment" class="history-detail-comment">{{ selectedHistoryItem.comment }}</p>
+        <h4>Выполненные работы</h4>
+        <div v-for="work in selectedHistoryItem.works" :key="work.id" class="history-detail-work">
+          <div><strong>{{ work.title }}</strong><small v-if="work.note">{{ work.note }}</small></div>
+          <span>{{ work.cost.toLocaleString('ru-RU') }} ₽</span>
+        </div>
+      </div>
+    </BaseModal>
 
     <!-- EVENT МОДАЛКИ -->
     <MaintenanceEventDetailsModal v-if="selectedEvent" :event="selectedEvent" @close="selectedEvent = null" @edit="openEventEdit(selectedEvent!)" @delete="deletingEvent = selectedEvent; selectedEvent = null" />
@@ -249,40 +266,44 @@ function eventSubtitle(e: MaintenanceEvent): string {
         </div>
 
         <div v-else class="m-content">
-          <div v-if="eventsLoading" class="m-empty"><p>Загрузка истории…</p></div>
+          <div v-if="historyLoading" class="m-empty"><p>Загрузка истории…</p></div>
           <div v-else-if="combinedHistory.length === 0" class="m-empty"><p>История обслуживания пуста.</p></div>
           <div v-else class="timeline">
             <div v-for="(items, year) in groupedHistory" :key="year" class="timeline-year-group">
               <div class="timeline-year"><span>{{ year }}</span></div>
               <div class="timeline-items">
-                <div v-for="entry in items" :key="`${entry.source}-${entry.item.id}`" class="timeline-item" @click="onTimelineItemClick(entry)">
+                <button
+                  v-for="entry in items"
+                  :key="entry.id"
+                  type="button"
+                  class="timeline-item timeline-item--button"
+                  @click="onTimelineItemClick(entry)"
+                >
                   <div class="timeline-marker" :class="{ 'timeline-marker--event': entry.source === 'event' }"></div>
                   <div class="timeline-card">
                     <div class="tc-header">
                       <span class="tc-date">
                         {{ formatDate(entry.date) }}
-                        <BaseBadge v-if="entry.source === 'event'" variant="neutral" size="sm">событие</BaseBadge>
+                        <BaseBadge variant="neutral" size="sm">{{ historySourceLabel(entry.source) }}</BaseBadge>
                       </span>
                       <span class="tc-mileage">
-                        <template v-if="entry.source === 'legacy'">{{ entry.item.completed_mileage ? `${entry.item.completed_mileage.toLocaleString('ru-RU')} км` : '' }}</template>
-                        <template v-else>{{ entry.item.mileage ? `${entry.item.mileage.toLocaleString('ru-RU')} км` : '' }}</template>
+                        {{ entry.mileage != null ? `${entry.mileage.toLocaleString('ru-RU')} км` : '' }}
                       </span>
                     </div>
                     <div class="tc-body">
                       <div class="tc-icon"><i class="fa-solid fa-wrench"></i></div>
                       <div class="tc-info">
-                        <template v-if="entry.source === 'legacy'">
-                          <h4 class="tc-title">{{ entry.item.title }}</h4>
-                          <p class="tc-desc">{{ entry.item.description || entry.item.category }}</p>
-                        </template>
-                        <template v-else>
-                          <h4 class="tc-title">{{ eventTitle(entry.item) }}</h4>
-                          <p class="tc-desc">{{ eventSubtitle(entry.item) }}</p>
-                        </template>
+                        <h4 class="tc-title">{{ entry.title }}</h4>
+                        <p class="tc-desc">{{ historySubtitle(entry) }}</p>
                       </div>
+                      <strong class="tc-cost">{{ entry.total_cost.toLocaleString('ru-RU') }} ₽</strong>
+                    </div>
+                    <div class="tc-works">
+                      <span v-for="work in entry.works.slice(0, 3)" :key="work.id">{{ work.title }}</span>
+                      <span v-if="entry.works.length > 3">+{{ entry.works.length - 3 }} ещё</span>
                     </div>
                   </div>
-                </div>
+                </button>
               </div>
             </div>
           </div>
@@ -362,6 +383,7 @@ function eventSubtitle(e: MaintenanceEvent): string {
 .timeline-items { display: flex; flex-direction: column; gap: var(--space-3); position: relative; padding-left: var(--space-4); }
 .timeline-items::before { content: ''; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; background: var(--color-border); }
 .timeline-item { position: relative; cursor: pointer; }
+.timeline-item--button { display:block; width:100%; padding:0; border:0; text-align:left; color:inherit; background:transparent; font:inherit; }
 .timeline-marker { position: absolute; left: -19px; top: 20px; width: 12px; height: 12px; border-radius: 50%; background: var(--color-brand); border: 3px solid var(--color-surface); box-shadow: 0 0 0 2px var(--color-border); z-index: 1; }
 .timeline-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); transition: border-color 0.2s, background 0.2s; }
 .timeline-card:hover { border-color: rgba(112, 0, 255, 0.4); background: var(--color-surface-secondary); }
@@ -370,6 +392,15 @@ function eventSubtitle(e: MaintenanceEvent): string {
 .tc-body { display: flex; align-items: flex-start; gap: var(--space-3); }
 .tc-icon { width: 32px; height: 32px; border-radius: var(--radius-md); background: rgba(112, 0, 255, 0.1); color: var(--color-brand); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .tc-info { flex: 1; min-width: 0; }
+.tc-cost { white-space:nowrap; font-size:var(--text-sm); }
+.tc-works { display:flex; flex-wrap:wrap; gap:6px; margin:var(--space-3) 0 0 44px; }
+.tc-works span { padding:3px 8px; border-radius:var(--radius-full); background:var(--color-surface-secondary); color:var(--color-text-secondary); font-size:var(--text-xs); }
+.history-details { display:flex; flex-direction:column; gap:var(--space-3); }
+.history-detail-meta { display:flex; flex-wrap:wrap; gap:var(--space-3); color:var(--color-text-secondary); }
+.history-detail-meta strong { margin-left:auto; color:var(--color-text); }
+.history-detail-work { display:flex; justify-content:space-between; gap:var(--space-3); padding:var(--space-3) 0; border-top:1px solid var(--color-border); }
+.history-detail-work small { display:block; margin-top:3px; color:var(--color-text-secondary); }
+.history-detail-comment { color:var(--color-text-secondary); }
 .tc-title { font-size: var(--text-sm); font-weight: var(--fw-semibold); margin-bottom: 2px; word-break: break-word; }
 .tc-desc { font-size: var(--text-xs); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-widget { min-width: 0; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4); }
