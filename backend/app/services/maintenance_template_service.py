@@ -1,3 +1,4 @@
+from sqlalchemy import or_
 from app.exceptions import ForbiddenError, NotFoundError, ValidationError
 from app.extensions import db
 from app.models.maintenance_v2 import MaintenanceTemplate, MaintenanceTemplateWork
@@ -44,7 +45,7 @@ class MaintenanceTemplateService:
         query = MaintenanceTemplate.query.filter_by(user_id=user_id)
         if motorcycle_id is not None:
             query = query.filter(
-                db.or_(
+                or_(
                     MaintenanceTemplate.motorcycle_id.is_(None),
                     MaintenanceTemplate.motorcycle_id == motorcycle_id,
                 )
