@@ -394,6 +394,130 @@ class MaintenanceV2Service:
         return record
 
     @classmethod
+    def update_completed_work(cls, user_id, record_id, work_id, payload):
+        record = cls._get_record(user_id, record_id)
+        if record.status != MaintenanceRecordStatus.COMPLETED:
+            raise ValidationError("Редактировать можно только работы завершённого обслуживания")
+        work = next((item for item in record.works if item.id == work_id), None)
+        if not work or work.status != MaintenanceWorkStatus.COMPLETED:
+            raise NotFoundError("Выполненная работа не найдена")
+
+        old_component_id = work.component_id
+        component = cls._resolve_component(record.motorcycle_id, payload.get("component_id"))
+        title = (payload.get("title") or "").strip()
+        if not title:
+            raise ValidationError("Название работы обязательно")
+        kind = payload.get("kind") or MaintenanceWorkKind.OTHER
+        if kind not in MaintenanceWorkKind.ALL:
+            raise ValidationError("Недопустимый тип работы")
+        completed_date = cls._parse_date(payload.get("completed_date"), "выполнения")
+        if completed_date is None:
+            raise ValidationError("Укажите фактическую дату выполнения")
+        completed_mileage = payload.get("completed_mileage")
+        cls._validate_mileage(completed_mileage, "Фактический пробег")
+        cost = payload.get("cost", 0)
+        if cost is not None and cost < 0:
+            raise ValidationError("Стоимость не может быть отрицательной")
+
+        work.component_id = component.id if component else None
+        work.title = title
+        work.kind = kind
+        work.completed_date = completed_date
+        work.completed_mileage = completed_mileage
+        work.cost = cost or 0
+        work.note = payload.get("note")
+        work.updated_at = datetime.now(timezone.utc)
+
+        # Keep the automatically generated next operation aligned with edited facts.
+        for generated in work.generated_works:
+            successor = generated.record
+            generated.planned_date = (
+                completed_date + timedelta(days=work.repeat_interval_days)
+                if work.repeat_enabled and work.repeat_interval_days else None
+            )
+            generated.planned_mileage = (
+                completed_mileage + work.repeat_interval_km
+                if work.repeat_enabled and work.repeat_interval_km and completed_mileage is not None else None
+            )
+            generated.title = work.title
+            generated.component_id = work.component_id
+            generated.kind = work.kind
+            generated.repeat_enabled = work.repeat_enabled
+            generated.repeat_interval_km = work.repeat_interval_km
+            generated.repeat_interval_days = work.repeat_interval_days
+            if successor:
+                successor.planned_date = min(
+                    (item.planned_date for item in successor.works if item.planned_date is not None),
+                    default=None,
+                )
+                successor.planned_mileage = min(
+                    (item.planned_mileage for item in successor.works if item.planned_mileage is not None),
+                    default=None,
+                )
+                successor.updated_at = datetime.now(timezone.utc)
+
+        record.completed_date = max(
+            (item.completed_date for item in record.works if item.completed_date is not None),
+            default=None,
+        )
+        mileages = [item.completed_mileage for item in record.works]
+        record.completed_mileage = max(mileages) if mileages and all(v is not None for v in mileages) else None
+        record.total_cost = sum(item.cost or 0 for item in record.works)
+        record.updated_at = datetime.now(timezone.utc)
+        affected = {value for value in (old_component_id, work.component_id) if value}
+        cls._recalculate_components(affected)
+        moto = cls._get_motorcycle(user_id, record.motorcycle_id)
+        if record.completed_mileage is not None and record.completed_mileage > (moto.mileage or 0):
+            MotorcycleService.set_mileage(moto, record.completed_mileage)
+        db.session.commit()
+        return record
+
+    @classmethod
+    def delete_completed_work(cls, user_id, record_id, work_id):
+        record = cls._get_record(user_id, record_id)
+        if record.status != MaintenanceRecordStatus.COMPLETED:
+            raise ValidationError("Удалять можно только работы завершённого обслуживания")
+        work = next((item for item in record.works if item.id == work_id), None)
+        if not work or work.status != MaintenanceWorkStatus.COMPLETED:
+            raise NotFoundError("Выполненная работа не найдена")
+        if len(record.works) <= 1:
+            raise ValidationError("Нельзя удалить последнюю работу. Удалите обслуживание целиком")
+
+        affected = {work.component_id} if work.component_id else set()
+        # Remove the generated follow-up operation as well, so it cannot outlive
+        # the completed operation it was created from.
+        for generated in list(work.generated_works):
+            successor = generated.record
+            db.session.delete(generated)
+            db.session.flush()
+            if successor and not successor.works:
+                db.session.delete(successor)
+            elif successor:
+                successor.planned_date = min(
+                    (item.planned_date for item in successor.works if item.planned_date is not None),
+                    default=None,
+                )
+                successor.planned_mileage = min(
+                    (item.planned_mileage for item in successor.works if item.planned_mileage is not None),
+                    default=None,
+                )
+                successor.updated_at = datetime.now(timezone.utc)
+
+        db.session.delete(work)
+        db.session.flush()
+        record.completed_date = max(
+            (item.completed_date for item in record.works if item.completed_date is not None),
+            default=None,
+        )
+        mileages = [item.completed_mileage for item in record.works]
+        record.completed_mileage = max(mileages) if mileages and all(v is not None for v in mileages) else None
+        record.total_cost = sum(item.cost or 0 for item in record.works)
+        record.updated_at = datetime.now(timezone.utc)
+        cls._recalculate_components(affected)
+        db.session.commit()
+        return record
+
+    @classmethod
     def _generate_recurrence(cls, source_record):
         repeat_works = [work for work in source_record.works if work.repeat_enabled]
         if not repeat_works:
