@@ -9,6 +9,7 @@ ScheduleMode = Literal["inherit", "custom"]
 class MaintenanceWorkInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
+    id: Optional[int] = Field(None, ge=1)
     component_id: Optional[int] = Field(None, ge=1)
     title: str = Field(..., min_length=1, max_length=120)
     category: str = Field("other", min_length=1, max_length=32)
