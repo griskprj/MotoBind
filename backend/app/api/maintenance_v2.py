@@ -76,6 +76,8 @@ def delete_completed_work(record_id, work_id):
         record_id=record_id,
         work_id=work_id,
     )
+    if record is None:
+        return jsonify({"message": "Последняя работа и обслуживание удалены", "record_deleted": True}), 200
     return jsonify(MaintenanceV2Service.serialize(record)), 200
 
 
