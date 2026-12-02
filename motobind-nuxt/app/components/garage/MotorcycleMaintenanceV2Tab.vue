@@ -264,7 +264,15 @@ watch(() => props.initialComponentId, (componentId) => {
   showCreate.value = true
 }, { immediate: true })
 
-onMounted(() => {\n  void load()\n  void loadComponents()\n})\n\nwatch(() => props.motorcycle.id, () => {\n  void load()\n  void loadComponents()\n})
+onMounted(() => {
+  void load()
+  void loadComponents()
+})
+
+watch(() => props.motorcycle.id, () => {
+  void load()
+  void loadComponents()
+})
 </script>
 
 <template>
