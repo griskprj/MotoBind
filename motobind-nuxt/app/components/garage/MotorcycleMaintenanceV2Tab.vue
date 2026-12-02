@@ -42,6 +42,11 @@ function formatDate(value?: string | null) {
 function formatMileage(value?: number | null) {
   return value == null ? '—' : new Intl.NumberFormat('ru-RU').format(value) + ' км'
 }
+function nullableNumber(value: number | string | null | undefined): number | null {
+  if (value === '' || value == null) return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
 function statusLabel(status: MaintenanceRecord['status']) {
   return ({ planned: 'Запланировано', in_progress: 'В процессе', completed: 'Выполнено', cancelled: 'Отменено' })[status]
 }
@@ -107,11 +112,11 @@ function buildWorksPayload() {
     title: w.title!.trim(),
     schedule_mode: w.schedule_mode || 'inherit',
     planned_date: w.schedule_mode === 'custom' ? (w.planned_date || null) : null,
-    planned_mileage: w.schedule_mode === 'custom' ? w.planned_mileage : null,
+    planned_mileage: w.schedule_mode === 'custom' ? nullableNumber(w.planned_mileage) : null,
     cost: Number(w.cost || 0),
     component_id: w.component_id || null,
-    repeat_interval_km: w.repeat_enabled ? w.repeat_interval_km : null,
-    repeat_interval_days: w.repeat_enabled ? w.repeat_interval_days : null,
+    repeat_interval_km: w.repeat_enabled ? nullableNumber(w.repeat_interval_km) : null,
+    repeat_interval_days: w.repeat_enabled ? nullableNumber(w.repeat_interval_days) : null,
   }))
 }
 async function createRecord() {
@@ -133,7 +138,7 @@ async function createRecord() {
       await api.maintenanceV2.update(editingRecord.value.id, {
         title: form.title.trim(),
         planned_date: form.planned_date || null,
-        planned_mileage: form.planned_mileage,
+        planned_mileage: nullableNumber(form.planned_mileage),
         comment: form.comment || null,
         works: buildWorksPayload(),
       })
@@ -173,7 +178,7 @@ async function completeSelectedWork() {
       completingWork.value.work.id,
       {
         completed_date: completion.completed_date,
-        completed_mileage: completion.completed_mileage,
+        completed_mileage: nullableNumber(completion.completed_mileage),
         cost: completion.cost,
       },
     )
