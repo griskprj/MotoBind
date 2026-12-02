@@ -337,7 +337,7 @@ export function useApi() {
         { method: 'PUT', body: payload },
       )),
     deleteCompletedWork: (recordId: number | string, workId: number | string) =>
-      request(() => baseFetch<MaintenanceRecord>(
+      request(() => baseFetch<MaintenanceRecord | { message: string; record_deleted: boolean }>(
         `/v2/maintenance-records/${recordId}/works/${workId}`,
         { method: 'DELETE' },
       )),
