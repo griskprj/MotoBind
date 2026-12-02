@@ -150,6 +150,7 @@ class MaintenanceV2Service:
             total_cost=0,
             comment=payload.get("comment"),
             template_id=payload.get("template_id"),
+            source_record_id=payload.get("source_record_id"),
         )
         db.session.add(record)
         db.session.flush()
@@ -471,6 +472,50 @@ class MaintenanceV2Service:
         if not should_sync:
             return
         cls._recalculate_components({component.id})
+
+
+    @classmethod
+    def repeat(cls, user_id, record_id, payload):
+        source = cls._get_record(user_id, record_id)
+        if source.status != MaintenanceRecordStatus.COMPLETED:
+            raise ValidationError("Повторить можно только выполненное обслуживание")
+
+        requested_ids = payload.get("work_ids")
+        if requested_ids is None:
+            selected = list(source.works)
+        else:
+            requested_ids = set(requested_ids)
+            selected = [work for work in source.works if work.id in requested_ids]
+            if len(selected) != len(requested_ids):
+                raise ValidationError("Одна или несколько работ не принадлежат этому обслуживанию")
+        if not selected:
+            raise ValidationError("Выберите хотя бы одну работу для повторения")
+
+        works = [
+            {
+                "component_id": work.component_id,
+                "title": work.title,
+                "category": work.category,
+                "kind": work.kind,
+                "schedule_mode": "inherit",
+                "repeat_enabled": work.repeat_enabled,
+                "repeat_interval_km": work.repeat_interval_km,
+                "repeat_interval_days": work.repeat_interval_days,
+                "cost": 0,
+                "note": work.note,
+            }
+            for work in selected
+        ]
+        return cls.create(user_id, {
+            "motorcycle_id": source.motorcycle_id,
+            "title": payload.get("title") or source.title,
+            "status": "planned",
+            "planned_date": payload.get("planned_date"),
+            "planned_mileage": payload.get("planned_mileage"),
+            "comment": payload.get("comment", source.comment),
+            "source_record_id": source.id,
+            "works": works,
+        })
 
     @classmethod
     def cancel(cls, user_id, record_id):
