@@ -4,6 +4,7 @@ from flask_jwt_extended import jwt_required
 from app.schemas.maintenance_v2 import (
     MaintenanceRecordCreate,
     MaintenanceRecordUpdate,
+    MaintenanceRecordRepeat,
     MaintenanceWorkCompletion,
 )
 from app.services.maintenance_v2_service import MaintenanceV2Service
@@ -65,6 +66,18 @@ def complete_work(record_id, work_id):
     )
     return jsonify(MaintenanceV2Service.serialize(record)), 200
 
+
+
+@maintenance_v2.route("/<int:record_id>/repeat", methods=["POST"])
+@jwt_required()
+def repeat_record(record_id):
+    data = MaintenanceRecordRepeat.model_validate(request.get_json(silent=True) or {})
+    record = MaintenanceV2Service.repeat(
+        user_id=get_current_user_id(),
+        record_id=record_id,
+        payload=data.model_dump(),
+    )
+    return jsonify(MaintenanceV2Service.serialize(record)), 201
 
 @maintenance_v2.route("/<int:record_id>/cancel", methods=["POST"])
 @jwt_required()
