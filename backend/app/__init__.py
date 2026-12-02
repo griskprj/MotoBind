@@ -117,6 +117,7 @@ def create_app(config_override=None):
     from app.api.maintenance import maintenance
     from app.api.maintenance_event import maintenance_events
     from app.api.maintenance_v2 import maintenance_v2
+    from app.api.maintenance_templates import maintenance_templates
     from app.api.manuals import manual
     from app.api.motorcycle import motorcycle
     from app.api.payments import payments
@@ -133,6 +134,7 @@ def create_app(config_override=None):
     app.register_blueprint(statistic, url_prefix="/api/statistic")
     app.register_blueprint(maintenance, url_prefix="/api/maintenance")
     app.register_blueprint(maintenance_v2, url_prefix="/api/v2/maintenance-records")
+    app.register_blueprint(maintenance_templates, url_prefix="/api/v2/maintenance-templates")
     app.register_blueprint(manual, url_prefix="/api/manual")
     app.register_blueprint(admin, url_prefix="/api/admin")
     app.register_blueprint(user, url_prefix="/api/user")
