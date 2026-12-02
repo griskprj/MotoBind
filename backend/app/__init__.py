@@ -148,9 +148,27 @@ def create_app(config_override=None):
     )
     app.register_blueprint(maintenance_events, url_prefix="/api/maintenance/events")
 
-    # Таблица истории рассылок добавляется отдельно: существующие таблицы не изменяются.
+    # Таблицы, добавленные после первоначального внедрения миграций,
+    # создаются идемпотентно при запуске приложения.
     from app.models.email_campaign import EmailCampaign
+    from app.models.maintenance_v2 import (
+        MaintenanceTemplate,
+        MaintenanceRecord,
+        MaintenanceTemplateWork,
+        MaintenanceRecordWork,
+        MaintenanceRecurrenceLink,
+    )
+
     with app.app_context():
         EmailCampaign.__table__.create(bind=db.engine, checkfirst=True)
+        # Соблюдаем порядок внешних ключей. Старые таблицы не изменяются.
+        for model in (
+            MaintenanceTemplate,
+            MaintenanceRecord,
+            MaintenanceTemplateWork,
+            MaintenanceRecordWork,
+            MaintenanceRecurrenceLink,
+        ):
+            model.__table__.create(bind=db.engine, checkfirst=True)
 
     return app
