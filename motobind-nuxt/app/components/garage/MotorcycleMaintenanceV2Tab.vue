@@ -31,16 +31,6 @@ const completedWorkForm = reactive({
   cost: 0,
   note: '',
 })
-const form = reactive({
-  mode: 'planned' as 'planned' | 'completed',
-  title: '',
-  planned_date: '',
-  planned_mileage: null as number | null,
-  completed_date: today,
-  completed_mileage: null as number | null,
-  comment: '',
-  works: [{ title: '', component_id: null as number | null, kind: 'other' as MaintenanceWorkInput['kind'], cost: 0, note: '', schedule_mode: 'inherit' as MaintenanceWorkInput['schedule_mode'], planned_date: null as string | null, planned_mileage: null as number | null, repeat_enabled: false, repeat_interval_km: null as number | null, repeat_interval_days: null as number | null }] as MaintenanceWorkInput[],
-})
 const completion = reactive({ completed_date: today, completed_mileage: null as number | null, cost: 0 })
 
 const activeRecords = computed(() => records.value.filter(r => r.status !== 'cancelled'))
@@ -151,22 +141,6 @@ function recordStatusClass(record: MaintenanceRecord) {
   if (dueStatuses.includes('soon')) return 'status--soon'
   return 'status--planned'
 }
-function addWork() {
-  form.works.push({ title: '', component_id: null, kind: 'other', cost: 0, note: '', schedule_mode: 'inherit', planned_date: null, planned_mileage: null, repeat_enabled: false, repeat_interval_km: null, repeat_interval_days: null })
-}
-function removeWork(index: number) {
-  if (form.works.length > 1) form.works.splice(index, 1)
-}
-function resetForm() {
-  form.mode = 'planned'
-  form.title = ''
-  form.planned_date = ''
-  form.planned_mileage = null
-  form.completed_date = today
-  form.completed_mileage = currentMileage.value
-  form.comment = ''
-  form.works = [{ title: '', component_id: null, kind: 'other', cost: 0, note: '', schedule_mode: 'inherit', planned_date: null, planned_mileage: null, repeat_enabled: false, repeat_interval_km: null, repeat_interval_days: null }]
-}
 async function load() {
   loading.value = true
   try {
@@ -187,105 +161,12 @@ async function loadComponents() {
 }
 function openEdit(record: MaintenanceRecord) {
   editingRecord.value = record
-  form.title = record.title
-  form.planned_date = record.planned_date || ''
-  form.planned_mileage = record.planned_mileage
-  form.comment = record.comment || ''
-  form.works = record.works.map(work => ({
-    id: work.id,
-    title: work.title,
-    component_id: work.component_id,
-    kind: work.kind,
-    category: work.category,
-    cost: work.cost,
-    note: work.note || '',
-    schedule_mode: work.schedule_mode,
-    planned_date: work.schedule_mode === 'custom' ? work.planned_date : null,
-    planned_mileage: work.schedule_mode === 'custom' ? work.planned_mileage : null,
-    repeat_enabled: work.repeat_enabled,
-    repeat_interval_km: work.repeat_interval_km,
-    repeat_interval_days: work.repeat_interval_days,
-  }))
   showCreate.value = true
 }
 function closeEditor() {
   showCreate.value = false
   editingRecord.value = null
   resetForm()
-}
-function buildWorksPayload() {
-  return form.works.map(w => ({
-    ...w,
-    title: w.title!.trim(),
-    schedule_mode: w.schedule_mode || 'inherit',
-    planned_date: w.schedule_mode === 'custom' ? (w.planned_date || null) : null,
-    planned_mileage: w.schedule_mode === 'custom' ? nullableNumber(w.planned_mileage) : null,
-    cost: Number(w.cost || 0),
-    component_id: w.component_id || null,
-    repeat_interval_km: w.repeat_enabled ? nullableNumber(w.repeat_interval_km) : null,
-    repeat_interval_days: w.repeat_enabled ? nullableNumber(w.repeat_interval_days) : null,
-  }))
-}
-async function createRecord() {
-  if (!form.title.trim() || form.works.some(w => !w.title?.trim())) {
-    toast.error('Укажите название обслуживания и каждой работы')
-    return
-  }
-  saving.value = true
-  try {
-    if (form.works.some(w => w.repeat_enabled && !w.repeat_interval_km && !w.repeat_interval_days)) {
-      toast.error('Для повторяющейся работы укажите интервал по пробегу или времени')
-      return
-    }
-    if (form.mode === 'planned' && form.works.some(w => w.schedule_mode === 'custom' && !w.planned_date && w.planned_mileage == null)) {
-      toast.error('Для индивидуального срока укажите дату или пробег')
-      return
-    }
-    if (form.mode === 'completed' && !form.completed_date) {
-      toast.error('Укажите фактическую дату выполнения')
-      return
-    }
-    if (editingRecord.value) {
-      await api.maintenanceV2.update(editingRecord.value.id, {
-        title: form.title.trim(),
-        planned_date: form.planned_date || null,
-        planned_mileage: nullableNumber(form.planned_mileage),
-        comment: form.comment || null,
-        works: buildWorksPayload(),
-      })
-      closeEditor()
-      await load()
-      emit('updated')
-      toast.success('Обслуживание обновлено')
-      return
-    }
-    const payload: MaintenanceRecordCreate = {
-      motorcycle_id: props.motorcycle.id,
-      title: form.title.trim(),
-      status: form.mode,
-      planned_date: form.mode === 'planned' ? (form.planned_date || null) : null,
-      planned_mileage: form.mode === 'planned' ? nullableNumber(form.planned_mileage) : null,
-      comment: form.comment || null,
-      works: buildWorksPayload().map(work => form.mode === 'completed' ? ({
-        ...work,
-        completed_date: form.completed_date,
-        completed_mileage: nullableNumber(form.completed_mileage),
-        schedule_mode: 'inherit' as const,
-        planned_date: null,
-        planned_mileage: null,
-      }) : work),
-    }
-    await api.maintenanceV2.create(payload)
-    closeEditor()
-    await load()
-    emit('updated')
-    emit('event-saved')
-    toast.success('Обслуживание добавлено')
-  } catch (error: any) {
-    toast.error(error?.data?.message || error?.message || 'Не удалось создать обслуживание')
-  } finally {
-    saving.value = false
-  }
 }
 async function completeSelectedWork() {
   if (!completingWork.value) return
@@ -397,11 +278,7 @@ function openCompletion(record: MaintenanceRecord, work: MaintenanceRecordWork) 
 
 watch(() => props.initialComponentId, (componentId) => {
   if (componentId == null) return
-  resetForm()
-  form.title = 'Обслуживание компонента'
-  form.works[0].component_id = componentId
-  const component = components.value.find(c => c.id === componentId)
-  if (component) form.works[0].title = component.name
+  editingRecord.value = null
   showCreate.value = true
 }, { immediate: true })
 
