@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid attachment path' })
   }
 
-  const target = `${String(config.flaskApiBase).replace(/\\/$/, '')}/api/v2/maintenance-records/${recordId}/attachments/${attachmentId}/file`
+  const target = `${String(config.flaskApiBase).replace(/\/$/, '')}/api/v2/maintenance-records/${recordId}/attachments/${attachmentId}/file`
   return proxyRequest(event, target, {
     headers: { Authorization: `Bearer ${token}` },
   })
