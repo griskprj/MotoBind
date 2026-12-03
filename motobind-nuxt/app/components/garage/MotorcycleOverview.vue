@@ -1,35 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import type { Motorcycle, MotorcycleHealth } from '~/types'
+import { computed } from 'vue'
+import type { Motorcycle } from '~/types'
 
 const props = defineProps<{
   motorcycle: Motorcycle
 }>()
 
-const emit = defineEmits<{ 
-  updated: []; 'open-components': []
-  'open-history': []
-}>()
-
-const api = useApi()
-const mediaUrl = useMediaUrl()
-
-const health = ref<MotorcycleHealth | null>(null)
-const healthLoading = ref(false)
-
-async function loadHealth() {
-  if (!props.motorcycle?.id) return
-  healthLoading.value = true
-  try {
-    health.value = await api.motorcycle.health(props.motorcycle.id)
-  } catch {
-    health.value = null
-  } finally {
-    healthLoading.value = false
-  }
-}
-
-onMounted(loadHealth)
+const emit = defineEmits<{ updated: []; 'open-history': [] }>()
 
 const currentMileage = computed(() => props.motorcycle.mileage || 0)
 
@@ -114,13 +91,6 @@ const lastMaintenanceText = computed(() => {
 
 <template>
   <div class="overview">
-    <!-- Здоровье мотоцикла -->
-    <MotorcycleHealthCard
-      :health="health"
-      :loading="healthLoading"
-      @open-components="emit('open-components')"
-    />
-
     <!-- Статистика + Виджет пробега -->
     <div class="dashboard-top">
       <div class="stats-grid">
@@ -154,7 +124,7 @@ const lastMaintenanceText = computed(() => {
         :motorcycle-id="motorcycle.id"
         :current-mileage="currentMileage"
         :last-updated="motorcycle.mileage_updated_at"
-        @updated="emit('updated'); loadHealth()"
+        @updated="emit('updated')"
       />
     </div>
 
