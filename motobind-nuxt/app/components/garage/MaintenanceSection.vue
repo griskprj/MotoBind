@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { Maintenance, MaintenanceEvent, Motorcycle, MotorcycleComponent, MaintenanceHistoryItem } from '~/types'
+import type { Maintenance, MaintenanceEvent, Motorcycle, MotorcycleComponent, MaintenanceHistoryItem, MaintenanceRecordCreate, MaintenanceWorkKind } from '~/types'
 
 const props = defineProps<{ motorcycle: Motorcycle }>()
 const emit = defineEmits<{ updated: [] }>()
@@ -9,6 +9,17 @@ const api = useApi()
 const toast = useToast()
 
 const activeTab = ref<'planned' | 'history'>('history')
+
+const showCompletedRecordForm = ref(false)
+const savingCompletedRecord = ref(false)
+const today = new Date().toISOString().slice(0, 10)
+const completedRecordForm = ref({
+  title: '',
+  completed_date: today,
+  completed_mileage: null as number | null,
+  comment: '',
+  works: [{ title: '', component_id: null as number | null, kind: 'other' as MaintenanceWorkKind, cost: 0, note: '' }],
+})
 
 // LEGACY
 const editingMaintenance = ref<Maintenance | null>(null)
@@ -70,6 +81,61 @@ onMounted(() => {
   loadComponents()
   loadHistory()
 })
+
+function openCompletedRecordCreate() {
+  completedRecordForm.value = {
+    title: '',
+    completed_date: today,
+    completed_mileage: props.motorcycle.mileage ?? null,
+    comment: '',
+    works: [{ title: '', component_id: null, kind: 'other', cost: 0, note: '' }],
+  }
+  showCompletedRecordForm.value = true
+}
+
+function addCompletedWork() {
+  completedRecordForm.value.works.push({ title: '', component_id: null, kind: 'other', cost: 0, note: '' })
+}
+
+function removeCompletedWork(index: number) {
+  if (completedRecordForm.value.works.length > 1) completedRecordForm.value.works.splice(index, 1)
+}
+
+async function saveCompletedRecord() {
+  const form = completedRecordForm.value
+  if (!form.title.trim() || !form.completed_date || form.works.some(work => !work.title.trim())) {
+    toast.error('Укажите название обслуживания, дату и названия всех работ')
+    return
+  }
+  savingCompletedRecord.value = true
+  try {
+    const payload: MaintenanceRecordCreate = {
+      motorcycle_id: props.motorcycle.id,
+      title: form.title.trim(),
+      status: 'completed',
+      comment: form.comment.trim() || null,
+      works: form.works.map(work => ({
+        title: work.title.trim(),
+        component_id: work.component_id || null,
+        kind: work.kind,
+        category: work.kind,
+        completed_date: form.completed_date,
+        completed_mileage: form.completed_mileage,
+        cost: Number(work.cost || 0),
+        note: work.note.trim() || null,
+      })),
+    }
+    await api.maintenanceV2.create(payload)
+    showCompletedRecordForm.value = false
+    await loadHistory()
+    emit('updated')
+    toast.success('Выполненное обслуживание добавлено в историю')
+  } catch (error: any) {
+    toast.error(error?.data?.message || error?.message || 'Не удалось добавить обслуживание')
+  } finally {
+    savingCompletedRecord.value = false
+  }
+}
 
 function openEventCreate() { editingEvent.value = null; isEventFormOpen.value = true }
 function openEventEdit(e: MaintenanceEvent) { selectedEvent.value = null; editingEvent.value = e; isEventFormOpen.value = true }
@@ -198,9 +264,9 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
           <p class="m-subtitle">Все события: обслуживание, ремонты, замены</p>
         </div>
       </div>
-      <BaseButton variant="primary" @click="openEventCreate">
+      <BaseButton variant="primary" @click="openCompletedRecordCreate">
         <template #icon><i class="fa-solid fa-plus"></i></template>
-        Создать событие
+        Добавить обслуживание
       </BaseButton>
     </div>
 
@@ -231,6 +297,62 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
           <span>{{ work.cost.toLocaleString('ru-RU') }} ₽</span>
         </div>
       </div>
+    </BaseModal>
+
+    <BaseModal v-if="showCompletedRecordForm" title="Добавить выполненное обслуживание" @close="showCompletedRecordForm = false">
+      <form class="completed-record-form" @submit.prevent="saveCompletedRecord">
+        <label>Название обслуживания
+          <input v-model="completedRecordForm.title" required maxlength="120" placeholder="Например, Плановое ТО" />
+        </label>
+        <div class="completed-record-grid">
+          <label>Дата выполнения
+            <input v-model="completedRecordForm.completed_date" type="date" required />
+          </label>
+          <label>Пробег, км
+            <input v-model.number="completedRecordForm.completed_mileage" type="number" min="0" placeholder="Необязательно" />
+          </label>
+        </div>
+        <div class="completed-record-works-head">
+          <h4>Выполненные работы</h4>
+          <button type="button" class="history-add-work" @click="addCompletedWork"><i class="fa-solid fa-plus"></i> Добавить работу</button>
+        </div>
+        <div v-for="(work, index) in completedRecordForm.works" :key="index" class="completed-record-work">
+          <div class="completed-record-grid">
+            <label>Название работы
+              <input v-model="work.title" required maxlength="120" placeholder="Например, Замена масла" />
+            </label>
+            <label>Компонент
+              <select v-model.number="work.component_id">
+                <option :value="null">Без компонента</option>
+                <option v-for="component in components" :key="component.id" :value="component.id">{{ component.name }}</option>
+              </select>
+            </label>
+            <label>Тип работы
+              <select v-model="work.kind">
+                <option value="replace">Замена</option>
+                <option value="inspect">Осмотр</option>
+                <option value="adjust">Регулировка</option>
+                <option value="repair">Ремонт</option>
+                <option value="other">Другое</option>
+              </select>
+            </label>
+            <label>Стоимость, ₽
+              <input v-model.number="work.cost" type="number" min="0" />
+            </label>
+          </div>
+          <label>Комментарий к работе
+            <input v-model="work.note" maxlength="500" placeholder="Необязательно" />
+          </label>
+          <button v-if="completedRecordForm.works.length > 1" type="button" class="history-remove-work" title="Удалить работу" aria-label="Удалить работу" @click="removeCompletedWork(index)"><i class="fa-solid fa-trash"></i> Удалить работу</button>
+        </div>
+        <label>Комментарий к обслуживанию
+          <textarea v-model="completedRecordForm.comment" rows="2" placeholder="Необязательно" />
+        </label>
+        <div class="completed-record-footer">
+          <BaseButton variant="ghost" type="button" @click="showCompletedRecordForm = false">Отмена</BaseButton>
+          <BaseButton variant="primary" type="submit" :disabled="savingCompletedRecord">{{ savingCompletedRecord ? 'Сохранение…' : 'Добавить в историю' }}</BaseButton>
+        </div>
+      </form>
     </BaseModal>
 
     <!-- EVENT МОДАЛКИ -->
@@ -401,6 +523,16 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
 .history-detail-work { display:flex; justify-content:space-between; gap:var(--space-3); padding:var(--space-3) 0; border-top:1px solid var(--color-border); }
 .history-detail-work small { display:block; margin-top:3px; color:var(--color-text-secondary); }
 .history-detail-comment { color:var(--color-text-secondary); }
+.completed-record-form { display:flex; flex-direction:column; gap:var(--space-3); min-width:0; }
+.completed-record-form label { display:flex; flex-direction:column; gap:.35rem; color:var(--color-text-secondary); font-size:var(--text-sm); min-width:0; }
+.completed-record-form input,.completed-record-form select,.completed-record-form textarea { width:100%; min-width:0; padding:.65rem .75rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-background); color:var(--color-text); font:inherit; }
+.completed-record-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
+.completed-record-works-head,.completed-record-footer { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }
+.completed-record-works-head h4 { margin:0; }
+.completed-record-work { display:flex; flex-direction:column; gap:var(--space-3); padding:var(--space-3); border:1px solid var(--color-border); border-radius:var(--radius-md); }
+.history-add-work,.history-remove-work { display:inline-flex; align-items:center; gap:.4rem; border:0; background:none; color:var(--color-brand); cursor:pointer; font:inherit; font-size:var(--text-sm); }
+.history-remove-work { color:var(--color-danger); align-self:flex-end; }
+@media(max-width:520px) { .completed-record-grid { grid-template-columns:1fr; } .completed-record-footer { flex-wrap:wrap; justify-content:flex-end; } }
 .tc-title { font-size: var(--text-sm); font-weight: var(--fw-semibold); margin-bottom: 2px; word-break: break-word; }
 .tc-desc { font-size: var(--text-xs); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-widget { min-width: 0; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4); }
