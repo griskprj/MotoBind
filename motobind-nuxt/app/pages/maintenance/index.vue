@@ -199,9 +199,13 @@ watch(motorcycles, () => { void loadRecords() }, { immediate: true })
       </BaseButton>
     </header>
 
-    <BaseModal v-if="editorMotorcycle" :title="editingRecord ? 'Редактировать обслуживание' : 'Новое обслуживание'" @close="closeEditor">
-      <MaintenanceRecordModal :motorcycle="editorMotorcycle" :record="editingRecord" @close="closeEditor" @saved="onSaved" />
-    </BaseModal>
+    <MaintenanceRecordModal
+      v-if="editorMotorcycle"
+      :motorcycle="editorMotorcycle"
+      :record="editingRecord"
+      @close="closeEditor"
+      @saved="onSaved"
+    />
 
     <div v-if="pending || recordsLoading" class="loading">
       <BaseSkeleton height="80px" rounded />
