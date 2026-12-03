@@ -888,17 +888,23 @@ class MaintenanceV2Service:
 
     @classmethod
     def delete(cls, user_id, record_id):
+        from app.utils.files import delete_file
         record = cls._get_record(user_id, record_id)
         affected = set()
+        attachment_paths = []
+
         def collect(current):
             affected.update(work.component_id for work in current.works if work.component_id)
+            attachment_paths.extend(item.file_path for item in current.attachments)
             for child in current.generated_records:
                 collect(child)
+
         collect(record)
         cls._delete_record_tree(record)
         cls._recalculate_components(affected)
         db.session.commit()
-
+        for file_path in attachment_paths:
+            delete_file(file_path)
     @classmethod
     def _recalculate_components(cls, component_ids):
         for component_id in component_ids:
