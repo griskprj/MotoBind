@@ -167,7 +167,7 @@ class HealthService:
         ok = [i for i in items if i["status"] == ComponentStatus.OK and not i["is_planned"]]
 
         bad_by_owner = [
-            i for i in items if i.get("condition_rating") == ConditionRating.BAD
+            i for i in items if i.get("condition_rating") == ConditionRating.BAD and not i["is_planned"]
         ]
 
         safety_attention = [
@@ -175,8 +175,8 @@ class HealthService:
             for i in items
             if i["is_safety"]
             and (
-                i["status"] == ComponentStatus.OVERDUE
-                or i.get("condition_rating") == ConditionRating.BAD
+                (i["status"] == ComponentStatus.OVERDUE and not i["is_planned"])
+                or (i.get("condition_rating") == ConditionRating.BAD and not i["is_planned"])
             )
         ]
         safety_ids = {i["id"] for i in safety_attention}
