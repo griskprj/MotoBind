@@ -518,50 +518,15 @@ watch(() => props.motorcycle.id, () => {
       </section>
     </div>
 
-    <div v-if="showCreate" class="modal-backdrop" @click.self="showCreate = false">
-      <form class="dialog" @submit.prevent="createRecord">
-        <header class="dialog-head"><h3>{{ editingRecord ? 'Редактировать обслуживание' : form.mode === 'planned' ? 'Запланировать обслуживание' : 'Добавить выполненное обслуживание' }}</h3><button type="button" class="icon-close" @click="closeEditor">×</button></header>
-        <div v-if="!editingRecord" class="record-mode-switch" role="group" aria-label="Режим добавления обслуживания">
-          <button type="button" :class="{ active: form.mode === 'planned' }" @click="form.mode = 'planned'"><i class="fa-regular fa-calendar"></i> Планировать</button>
-          <button type="button" :class="{ active: form.mode === 'completed' }" @click="form.mode = 'completed'"><i class="fa-solid fa-check"></i> В историю</button>
-        </div>
-        <label>Название обслуживания<input v-model="form.title" required maxlength="120" placeholder="Например, Плановое ТО" /></label>
-        <div v-if="form.mode === 'planned' || editingRecord" class="form-grid">
-          <label>Плановая дата<input v-model="form.planned_date" type="date" /></label>
-          <label>Плановый пробег<input v-model.number="form.planned_mileage" type="number" min="0" placeholder="км" /></label>
-        </div>
-        <div v-else class="form-grid">
-          <label>Дата выполнения<input v-model="form.completed_date" type="date" required /></label>
-          <label>Фактический пробег<input v-model.number="form.completed_mileage" type="number" min="0" placeholder="км" /></label>
-        </div>
-        <div class="works-head"><h4>Работы</h4><button type="button" class="text-action" @click="addWork">+ Добавить работу</button></div>
-        <div v-for="(work, index) in form.works" :key="index" class="work-editor">
-          <div class="form-grid">
-            <label>Название работы<input v-model="work.title" required placeholder="Например, Замена масла" /></label>
-            <label>Компонент<select v-model.number="work.component_id"><option :value="null">Без компонента</option><option v-for="component in components" :key="component.id" :value="component.id">{{ component.name }}</option></select></label>
-          </div>
-          <template v-if="form.mode === 'planned' || editingRecord">
-          <label class="schedule-toggle"><input v-model="work.schedule_mode" type="checkbox" true-value="custom" false-value="inherit" /> Индивидуальный срок для этой работы</label>
-          <div v-if="work.schedule_mode === 'custom'" class="form-grid">
-            <label>Срок по дате<input v-model="work.planned_date" type="date" /></label>
-            <label>Срок по пробегу<input v-model.number="work.planned_mileage" type="number" min="0" placeholder="км" /></label>
-          </div>
-          </template>
-          <label class="schedule-toggle"><input v-model="work.repeat_enabled" type="checkbox" /> Повторять после выполнения</label>
-          <div v-if="work.repeat_enabled" class="form-grid">
-            <label>Повтор через, км<input v-model.number="work.repeat_interval_km" type="number" min="1" placeholder="Необязательно" /></label>
-            <label>Повтор через, дней<input v-model.number="work.repeat_interval_days" type="number" min="1" placeholder="Необязательно" /></label>
-          </div>
-          <div class="form-grid">
-            <label>Тип работы<select v-model="work.kind"><option value="other">Другое</option><option value="replace">Замена</option><option value="inspect">Осмотр</option><option value="adjust">Регулировка</option><option value="repair">Ремонт</option></select></label>
-            <label>Стоимость, ₽<input v-model.number="work.cost" type="number" min="0" /></label>
-          </div>
-          <button v-if="form.works.length > 1" type="button" class="icon-action danger" title="Удалить работу" aria-label="Удалить работу" @click="removeWork(index)"><i class="fa-solid fa-trash"></i></button>
-        </div>
-        <label>Комментарий<textarea v-model="form.comment" rows="2" placeholder="Дополнительная информация" /></label>
-        <footer class="dialog-actions"><BaseButton variant="secondary" type="button" @click="closeEditor">Отмена</BaseButton><BaseButton variant="primary" type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : editingRecord ? 'Сохранить изменения' : form.mode === 'planned' ? 'Запланировать' : 'Добавить в историю' }}</BaseButton></footer>
-      </form>
-    </div>
+    <MaintenanceRecordModal
+      v-if="showCreate"
+      :motorcycle="motorcycle"
+      :components="components"
+      :record="editingRecord"
+      :initial-component-id="initialComponentId"
+      @close="closeEditor"
+      @saved="closeEditor(); load(); emit('updated'); emit('event-saved')"
+    />
 
     <div v-if="editingCompletedWork" class="modal-backdrop" @click.self="editingCompletedWork = null">
       <form class="dialog compact-dialog" @submit.prevent="saveCompletedWork">
