@@ -161,7 +161,6 @@ def create_app(config_override=None):
         MaintenanceTemplateWork,
         MaintenanceRecordWork,
         MaintenanceRecurrenceLink,
-        MaintenanceRecordAttachment,
     )
 
     with app.app_context():
@@ -173,7 +172,6 @@ def create_app(config_override=None):
             MaintenanceTemplateWork,
             MaintenanceRecordWork,
             MaintenanceRecurrenceLink,
-            MaintenanceRecordAttachment,
         ):
             model.__table__.create(bind=db.engine, checkfirst=True)
 
