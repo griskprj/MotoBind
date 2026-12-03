@@ -128,7 +128,6 @@ class MaintenanceV2Service:
     def add_attachment(cls, user_id, record_id, uploaded_file):
         import os
         import uuid
-        from werkzeug.utils import secure_filename
         from app.utils.files import delete_file
         from flask import current_app
 
