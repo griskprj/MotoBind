@@ -1,0 +1,166 @@
+<script setup lang="ts">
+import type { Motorcycle } from '~/types'
+import type { MotorcycleComponent } from '~/types/component'
+import type { MaintenanceRecord, MaintenanceRecordCreate, MaintenanceRecordWork, MaintenanceWorkInput } from '~/types/maintenance_v2'
+
+const props = defineProps<{
+  motorcycle: Motorcycle
+  components: MotorcycleComponent[]
+  record?: MaintenanceRecord | null
+  initialComponentId?: number | null
+}>()
+const emit = defineEmits<{ close: []; saved: [] }>()
+const api = useApi()
+const toast = useToast()
+const saving = ref(false)
+const today = new Date().toISOString().slice(0, 10)
+type Mode = 'planned' | 'completed'
+type EditorWork = MaintenanceWorkInput & { title: string; schedule_mode: 'inherit' | 'custom'; repeat_enabled: boolean; repeat_interval_km: number | null; repeat_interval_days: number | null }
+const form = reactive({
+  mode: (props.record ? 'planned' : 'planned') as Mode,
+  title: '',
+  planned_date: '',
+  planned_mileage: null as number | null,
+  completed_date: today,
+  completed_mileage: props.motorcycle.mileage ?? null as number | null,
+  comment: '',
+  works: [] as EditorWork[],
+})
+function emptyWork(componentId: number | null = null): EditorWork {
+  return { title: '', component_id: componentId, kind: 'other', cost: 0, note: '', schedule_mode: 'inherit', planned_date: null, planned_mileage: null, repeat_enabled: false, repeat_interval_km: null, repeat_interval_days: null }
+}
+function hydrate() {
+  const record = props.record
+  form.mode = 'planned'
+  form.title = record?.title || (props.initialComponentId ? 'Обслуживание компонента' : '')
+  form.planned_date = record?.planned_date || ''
+  form.planned_mileage = record?.planned_mileage ?? null
+  form.completed_date = today
+  form.completed_mileage = props.motorcycle.mileage ?? null
+  form.comment = record?.comment || ''
+  form.works = record ? record.works.map((work: MaintenanceRecordWork) => ({
+    id: work.id, title: work.title, component_id: work.component_id, kind: work.kind, category: work.category,
+    cost: work.cost, note: work.note || '', schedule_mode: work.schedule_mode,
+    planned_date: work.schedule_mode === 'custom' ? work.planned_date : null,
+    planned_mileage: work.schedule_mode === 'custom' ? work.planned_mileage : null,
+    repeat_enabled: work.repeat_enabled, repeat_interval_km: work.repeat_interval_km, repeat_interval_days: work.repeat_interval_days,
+  })) : [emptyWork(props.initialComponentId ?? null)]
+  if (props.initialComponentId) {
+    const component = props.components.find(item => item.id === props.initialComponentId)
+    if (component && !form.works[0].title) form.works[0].title = component.name
+  }
+}
+function addWork() { form.works.push(emptyWork()) }
+function removeWork(index: number) { if (form.works.length > 1) form.works.splice(index, 1) }
+function nullableNumber(value: number | null | undefined) {
+  if (value == null || value === ('' as unknown)) return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+function worksPayload() {
+  return form.works.map(work => ({
+    ...work, title: work.title.trim(), schedule_mode: work.schedule_mode || 'inherit',
+    planned_date: work.schedule_mode === 'custom' ? work.planned_date || null : null,
+    planned_mileage: work.schedule_mode === 'custom' ? nullableNumber(work.planned_mileage) : null,
+    component_id: work.component_id || null, cost: Number(work.cost || 0),
+    repeat_interval_km: work.repeat_enabled ? nullableNumber(work.repeat_interval_km) : null,
+    repeat_interval_days: work.repeat_enabled ? nullableNumber(work.repeat_interval_days) : null,
+  }))
+}
+async function submit() {
+  if (!form.title.trim() || form.works.some(work => !work.title.trim())) {
+    toast.error('Укажите название обслуживания и каждой работы'); return
+  }
+  if (form.mode === 'planned' && !form.record && !form.planned_date && form.planned_mileage == null && false) return
+  if (form.mode === 'completed' && !form.completed_date) { toast.error('Укажите дату выполнения'); return }
+  if (form.works.some(work => work.repeat_enabled && !work.repeat_interval_km && !work.repeat_interval_days)) {
+    toast.error('Для повторяющейся работы укажите интервал по пробегу или времени'); return
+  }
+  if (form.mode === 'planned' && form.works.some(work => work.schedule_mode === 'custom' && !work.planned_date && work.planned_mileage == null)) {
+    toast.error('Для индивидуального срока укажите дату или пробег'); return
+  }
+  saving.value = true
+  try {
+    if (props.record) {
+      await api.maintenanceV2.update(props.record.id, {
+        title: form.title.trim(), planned_date: form.planned_date || null,
+        planned_mileage: nullableNumber(form.planned_mileage), comment: form.comment || null, works: worksPayload(),
+      })
+    } else {
+      const payload: MaintenanceRecordCreate = {
+        motorcycle_id: props.motorcycle.id, title: form.title.trim(), status: form.mode,
+        planned_date: form.mode === 'planned' ? form.planned_date || null : null,
+        planned_mileage: form.mode === 'planned' ? nullableNumber(form.planned_mileage) : null,
+        comment: form.comment || null,
+        works: worksPayload().map(work => form.mode === 'completed' ? ({
+          ...work, completed_date: form.completed_date, completed_mileage: nullableNumber(form.completed_mileage),
+          schedule_mode: 'inherit' as const, planned_date: null, planned_mileage: null,
+        }) : work),
+      }
+      await api.maintenanceV2.create(payload)
+    }
+    toast.success(props.record ? 'Обслуживание обновлено' : form.mode === 'planned' ? 'Обслуживание запланировано' : 'Обслуживание добавлено в историю')
+    emit('saved')
+  } catch (error: any) {
+    toast.error(error?.data?.message || error?.message || 'Не удалось сохранить обслуживание')
+  } finally { saving.value = false }
+}
+watch(() => [props.record, props.initialComponentId, props.motorcycle.id], hydrate, { immediate: true })
+</script>
+
+<template>
+  <div class="modal-backdrop" @click.self="emit('close')">
+    <form class="dialog" @submit.prevent="submit">
+      <header class="dialog-head">
+        <h3>{{ record ? 'Редактировать обслуживание' : form.mode === 'planned' ? 'Новое обслуживание' : 'Добавить выполненное обслуживание' }}</h3>
+        <button type="button" class="icon-close" @click="emit('close')">×</button>
+      </header>
+      <div v-if="!record" class="record-mode-switch" role="group" aria-label="Режим добавления обслуживания">
+        <button type="button" :class="{ active: form.mode === 'planned' }" @click="form.mode = 'planned'"><i class="fa-regular fa-calendar"></i> Планировать</button>
+        <button type="button" :class="{ active: form.mode === 'completed' }" @click="form.mode = 'completed'"><i class="fa-solid fa-check"></i> В историю</button>
+      </div>
+      <label>Название обслуживания<input v-model="form.title" required maxlength="120" placeholder="Например, Плановое ТО" /></label>
+      <div v-if="form.mode === 'planned' || record" class="form-grid">
+        <label>Плановая дата<input v-model="form.planned_date" type="date" /></label>
+        <label>Плановый пробег<input v-model.number="form.planned_mileage" type="number" min="0" placeholder="км" /></label>
+      </div>
+      <div v-else class="form-grid">
+        <label>Дата выполнения<input v-model="form.completed_date" type="date" required /></label>
+        <label>Фактический пробег<input v-model.number="form.completed_mileage" type="number" min="0" placeholder="км" /></label>
+      </div>
+      <div class="works-head"><h4>{{ form.mode === 'completed' ? 'Выполненные работы' : 'Работы' }}</h4><button type="button" class="text-action" @click="addWork">+ Добавить работу</button></div>
+      <div v-for="(work, index) in form.works" :key="index" class="work-editor">
+        <div class="form-grid">
+          <label>Название работы<input v-model="work.title" required placeholder="Например, Замена масла" /></label>
+          <label>Компонент<select v-model.number="work.component_id"><option :value="null">Без компонента</option><option v-for="component in components" :key="component.id" :value="component.id">{{ component.name }}</option></select></label>
+        </div>
+        <template v-if="form.mode === 'planned' || record">
+          <label class="schedule-toggle"><input v-model="work.schedule_mode" type="checkbox" true-value="custom" false-value="inherit" /> Индивидуальный срок для этой работы</label>
+          <div v-if="work.schedule_mode === 'custom'" class="form-grid">
+            <label>Срок по дате<input v-model="work.planned_date" type="date" /></label>
+            <label>Срок по пробегу<input v-model.number="work.planned_mileage" type="number" min="0" placeholder="км" /></label>
+          </div>
+        </template>
+        <label class="schedule-toggle"><input v-model="work.repeat_enabled" type="checkbox" /> Повторять после выполнения</label>
+        <div v-if="work.repeat_enabled" class="form-grid">
+          <label>Повтор через, км<input v-model.number="work.repeat_interval_km" type="number" min="1" placeholder="Необязательно" /></label>
+          <label>Повтор через, дней<input v-model.number="work.repeat_interval_days" type="number" min="1" placeholder="Необязательно" /></label>
+        </div>
+        <div class="form-grid">
+          <label>Тип работы<select v-model="work.kind"><option value="other">Другое</option><option value="replace">Замена</option><option value="inspect">Осмотр</option><option value="adjust">Регулировка</option><option value="repair">Ремонт</option></select></label>
+          <label>Стоимость, ₽<input v-model.number="work.cost" type="number" min="0" /></label>
+        </div>
+        <label>Комментарий к работе<input v-model="work.note" maxlength="500" placeholder="Необязательно" /></label>
+        <button v-if="form.works.length > 1" type="button" class="icon-action danger" title="Удалить работу" aria-label="Удалить работу" @click="removeWork(index)"><i class="fa-solid fa-trash"></i></button>
+      </div>
+      <label>Комментарий<textarea v-model="form.comment" rows="2" placeholder="Дополнительная информация" /></label>
+      <footer class="dialog-actions"><BaseButton variant="secondary" type="button" @click="emit('close')">Отмена</BaseButton><BaseButton variant="primary" type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : record ? 'Сохранить изменения' : form.mode === 'planned' ? 'Запланировать' : 'Добавить в историю' }}</BaseButton></footer>
+    </form>
+  </div>
+</template>
+
+<style scoped>
+.record-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:var(--radius-md);background:var(--color-surface-secondary)}
+.record-mode-switch button{display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:40px;padding:.55rem .75rem;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--color-text-secondary);font:inherit;font-size:var(--text-sm);cursor:pointer}
+.record-mode-switch button.active{background:var(--color-surface);border-color:var(--color-border);color:var(--color-brand);font-weight:var(--fw-semibold);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+</style>
