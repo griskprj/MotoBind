@@ -175,7 +175,9 @@ watch(() => props.motorcycle.id, loadMaintenance)
   text-transform: uppercase;
 }
 
-.stat-hint { display:block; margin-top:2px; color:var(--color-text-tertiary); font-size:var(--text-xs); }\n\n.stat-value {
+.stat-hint { display:block; margin-top:2px; color:var(--color-text-tertiary); font-size:var(--text-xs); }
+
+.stat-value {
   display: block;
   font-size: var(--text-lg);
   font-weight: var(--fw-semibold);
