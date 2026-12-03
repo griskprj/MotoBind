@@ -31,7 +31,6 @@ import type {
   PushConfig,
   BrowserPushSubscription,
   MaintenanceRecord,
-  MaintenanceAttachment,
   MaintenanceRecordCreate,
   MaintenanceRecordUpdate,
   MaintenanceTemplate,
@@ -316,17 +315,6 @@ export function useApi() {
       )),
     get: (id: number | string) =>
       request(() => baseFetch<MaintenanceRecord>(`/v2/maintenance-records/${id}`)),
-    uploadAttachment: (recordId: number | string, file: File) => {
-      const formData = new FormData()
-      formData.append('file', file)
-      return request(() => baseFetch<MaintenanceAttachment>(`/v2/maintenance-records/${recordId}/attachments`, {
-        method: 'POST', body: formData,
-      }))
-    },
-    deleteAttachment: (recordId: number | string, attachmentId: number | string) =>
-      request(() => baseFetch<{ message: string }>(`/v2/maintenance-records/${recordId}/attachments/${attachmentId}`, {
-        method: 'DELETE',
-      })),
     create: (payload: MaintenanceRecordCreate) =>
       request(() => baseFetch<MaintenanceRecord>('/v2/maintenance-records/', {
         method: 'POST', body: payload,
