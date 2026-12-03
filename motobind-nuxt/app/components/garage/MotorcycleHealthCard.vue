@@ -67,7 +67,7 @@ const sortedItems = computed(() => {
         <div class="hc-stats">
           <div><strong>{{ health.counts.ok }}</strong><span>В норме</span></div>
           <div><strong>{{ health.counts.planned }}</strong><span>Запланировано</span></div>
-          <div><strong>{{ health.counts.due_soon + health.counts.overdue + health.counts.safety_attention }}</strong><span>Внимание</span></div>
+          <div><strong>{{ health.attention.length + health.safety_attention.length }}</strong><span>Внимание</span></div>
         </div>
       </section>
 
