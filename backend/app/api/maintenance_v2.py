@@ -130,35 +130,3 @@ def delete_record(record_id):
     return jsonify({"message": "Обслуживание окончательно удалено"}), 200
 
 
-@maintenance_v2.route("/<int:record_id>/attachments", methods=["GET"])
-@jwt_required()
-def list_attachments(record_id):
-    items = MaintenanceV2Service.list_attachments(get_current_user_id(), record_id)
-    return jsonify(items), 200
-
-
-@maintenance_v2.route("/<int:record_id>/attachments", methods=["POST"])
-@jwt_required()
-def upload_attachment(record_id):
-    uploaded = request.files.get("file")
-    item = MaintenanceV2Service.add_attachment(get_current_user_id(), record_id, uploaded)
-    return jsonify(item), 201
-
-
-@maintenance_v2.route("/<int:record_id>/attachments/<int:attachment_id>/file", methods=["GET"])
-@jwt_required()
-def download_attachment(record_id, attachment_id):
-    attachment = MaintenanceV2Service.get_attachment_file(get_current_user_id(), record_id, attachment_id)
-    return send_from_directory(
-        current_app.config["UPLOAD_FOLDER"], attachment.file_path,
-        as_attachment=attachment.mime_type == "application/pdf",
-        download_name=attachment.file_name,
-        mimetype=attachment.mime_type,
-    )
-
-
-@maintenance_v2.route("/<int:record_id>/attachments/<int:attachment_id>", methods=["DELETE"])
-@jwt_required()
-def delete_attachment(record_id, attachment_id):
-    MaintenanceV2Service.delete_attachment(get_current_user_id(), record_id, attachment_id)
-    return jsonify({"message": "Вложение удалено"}), 200
