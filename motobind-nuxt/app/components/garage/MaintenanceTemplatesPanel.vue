@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { Motorcycle } from '~/types'
-import type { MotorcycleComponent } from '~/types/component'
 import type { MaintenanceTemplate, MaintenanceTemplateInput, MaintenanceWorkKind } from '~/types/maintenance_v2'
 
-const props = defineProps<{ motorcycle: Motorcycle; components: MotorcycleComponent[] }>()
+const props = defineProps<{ motorcycle: Motorcycle }>()
 const emit = defineEmits<{ applied: [] }>()
 const api = useApi()
 const toast = useToast()
@@ -17,7 +16,7 @@ const form = reactive({
   title: '',
   description: '',
   scope: 'motorcycle' as 'motorcycle' | 'account',
-  works: [{ title: '', kind: 'other' as MaintenanceWorkKind, component_id: null as number | null, component_template_key: '' }],
+  works: [{ title: '', kind: 'other' as MaintenanceWorkKind }],
 })
 const applyForm = reactive({ planned_date: '', planned_mileage: null as number | null, comment: '' })
 
@@ -35,7 +34,7 @@ function resetForm() {
   form.title = ''
   form.description = ''
   form.scope = 'motorcycle'
-  form.works = [{ title: '', kind: 'other', component_id: null, component_template_key: '' }]
+  form.works = [{ title: '', kind: 'other' }]
   editing.value = null
 }
 function openCreate() {
@@ -50,28 +49,22 @@ function openEdit(template: MaintenanceTemplate) {
   form.works = template.works.map(work => ({
     title: work.title,
     kind: work.kind,
-    component_id: work.component_id,
-    component_template_key: work.component_template_key || '',
   }))
   editorOpen.value = true
 }
 function addWork() {
-  form.works.push({ title: '', kind: 'other', component_id: null, component_template_key: '' })
+  form.works.push({ title: '', kind: 'other' })
 }
 function removeWork(index: number) {
   if (form.works.length > 1) form.works.splice(index, 1)
 }
 function changeScope() {
-  form.works = form.works.map(work => ({ ...work, component_id: null, component_template_key: '' }))
+
 }
 async function saveTemplate() {
   const isEditing = Boolean(editing.value)
   if (!form.title.trim() || form.works.some(work => !work.title.trim())) {
     toast.error('Укажите название шаблона и всех работ')
-    return
-  }
-  if (form.scope === 'account' && form.works.some(work => !work.component_template_key && work.component_id != null)) {
-    toast.error('Для общего шаблона используйте ключ компонента')
     return
   }
   const payload: MaintenanceTemplateInput = {
@@ -83,8 +76,6 @@ async function saveTemplate() {
       category: 'other',
       kind: work.kind,
       sort_order: index,
-      component_id: form.scope === 'motorcycle' ? work.component_id : null,
-      component_template_key: form.scope === 'account' ? (work.component_template_key || null) : null,
     })),
   }
   saving.value = true
@@ -178,8 +169,6 @@ onMounted(load)
           <label>Название<input v-model="work.title" required placeholder="Например, Замена моторного масла" /></label>
           <div class="work-fields">
             <label>Тип работы<select v-model="work.kind"><option value="other">Другое</option><option value="replace">Замена</option><option value="inspect">Осмотр</option><option value="adjust">Регулировка</option><option value="repair">Ремонт</option></select></label>
-            <label v-if="form.scope === 'motorcycle'">Компонент<select v-model.number="work.component_id"><option :value="null">Без компонента</option><option v-for="component in components" :key="component.id" :value="component.id">{{ component.name }}</option></select></label>
-            <label v-else>Связать с компонентом<select v-model="work.component_template_key"><option value="">Не связывать</option><option v-for="component in components.filter(item => item.template_key)" :key="component.id" :value="component.template_key!">{{ component.name }}</option></select></label>
           </div>
           <button v-if="form.works.length > 1" type="button" class="text-action danger" @click="removeWork(index)">Удалить работу</button>
         </div>
