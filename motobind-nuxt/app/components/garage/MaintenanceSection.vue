@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { Maintenance, MaintenanceEvent, Motorcycle, MotorcycleComponent, MaintenanceHistoryItem, MaintenanceRecordCreate, MaintenanceWorkKind } from '~/types'
+import type { Maintenance, MaintenanceEvent, Motorcycle, MotorcycleComponent, MaintenanceHistoryItem } from '~/types'
 
 const props = defineProps<{ motorcycle: Motorcycle }>()
 const emit = defineEmits<{ updated: [] }>()
@@ -11,18 +11,6 @@ const toast = useToast()
 const activeTab = ref<'planned' | 'history'>('history')
 
 const showCompletedRecordForm = ref(false)
-const today = new Date().toISOString().slice(0, 10)
-const completedRecordForm = ref({
-  mode: 'completed' as 'planned' | 'completed',
-  title: '',
-  planned_date: '',
-  planned_mileage: null as number | null,
-  completed_date: today,
-  completed_mileage: null as number | null,
-  comment: '',
-  works: [{ title: '', component_id: null as number | null, kind: 'other' as MaintenanceWorkKind, cost: 0, note: '' }],
-})
-
 // LEGACY
 const editingMaintenance = ref<Maintenance | null>(null)
 const selectedMaintenance = ref<Maintenance | null>(null)
