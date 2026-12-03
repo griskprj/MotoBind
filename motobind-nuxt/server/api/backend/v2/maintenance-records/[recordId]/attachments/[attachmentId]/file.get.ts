@@ -1,3 +1,4 @@
+import { proxyRequest } from 'h3'
 import { getAccessToken } from '../../../../../../../utils/auth'
 
 export default defineEventHandler(async (event) => {
