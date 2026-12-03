@@ -297,3 +297,21 @@ class MaintenanceRecurrenceLink(db.Model):
             name="uq_maintenance_recurrence_source_generation",
         ),
     )
+
+
+class MaintenanceRecordAttachment(db.Model):
+    """Private file attached to a user's maintenance record."""
+
+    __tablename__ = "maintenance_record_attachments"
+
+    id = db.Column(db.Integer, primary_key=True)
+    record_id = db.Column(db.Integer, db.ForeignKey("maintenance_records.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_name = db.Column(db.String(255), nullable=False)
+    file_path = db.Column(db.String(500), nullable=False)
+    mime_type = db.Column(db.String(100), nullable=False)
+    file_size = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    record = db.relationship("MaintenanceRecord", backref=db.backref("attachments", cascade="all, delete-orphan", passive_deletes=True, order_by="MaintenanceRecordAttachment.created_at"))
+    user = db.relationship("User")
