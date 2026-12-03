@@ -124,11 +124,28 @@ class MaintenanceV2Service:
         record = cls._get_record(user_id, record_id)
         return [cls.serialize_attachment(item) for item in record.attachments]
 
+    @staticmethod
+    def _delete_attachment_file(file_path):
+        """Best-effort filesystem cleanup after the database transaction commits."""
+        import os
+        from flask import current_app
+
+        if not file_path:
+            return
+        try:
+            full_path = os.path.join(current_app.config["UPLOAD_FOLDER"], file_path)
+            if os.path.isfile(full_path):
+                os.remove(full_path)
+        except OSError:
+            # The database row is already removed; log the orphan for later cleanup.
+            current_app.logger.exception(
+                "Не удалось удалить файл вложения обслуживания: %s", file_path
+            )
+
     @classmethod
     def add_attachment(cls, user_id, record_id, uploaded_file):
         import os
         import uuid
-        from app.utils.files import delete_file
         from flask import current_app
 
         record = cls._get_record(user_id, record_id)
@@ -169,7 +186,11 @@ class MaintenanceV2Service:
         stored_name = f"{uuid.uuid4().hex}.{extension}"
         relative_path = os.path.join(relative_dir, stored_name).replace(os.sep, "/")
         absolute_path = os.path.join(current_app.config["UPLOAD_FOLDER"], relative_path)
-        uploaded_file.save(absolute_path)
+        try:
+            uploaded_file.save(absolute_path)
+        except Exception:
+            cls._delete_attachment_file(relative_path)
+            raise
 
         attachment = MaintenanceRecordAttachment(
             record_id=record.id, user_id=user_id, file_name=original_name,
@@ -180,7 +201,7 @@ class MaintenanceV2Service:
             db.session.commit()
         except Exception:
             db.session.rollback()
-            delete_file(relative_path)
+            cls._delete_attachment_file(relative_path)
             raise
         return cls.serialize_attachment(attachment)
 
@@ -197,12 +218,15 @@ class MaintenanceV2Service:
 
     @classmethod
     def delete_attachment(cls, user_id, record_id, attachment_id):
-        from app.utils.files import delete_file
         attachment = cls.get_attachment_file(user_id, record_id, attachment_id)
         path = attachment.file_path
         db.session.delete(attachment)
-        db.session.commit()
-        delete_file(path)
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+        cls._delete_attachment_file(path)
 
     @classmethod
     def create(cls, user_id, payload):
@@ -688,7 +712,6 @@ class MaintenanceV2Service:
 
         affected = {item.component_id for item in record.works if item.component_id}
         if len(record.works) == 1:
-            from app.utils.files import delete_file
             attachment_paths = []
 
             def collect_attachments(current):
@@ -701,7 +724,7 @@ class MaintenanceV2Service:
             cls._recalculate_components(affected)
             db.session.commit()
             for file_path in attachment_paths:
-                delete_file(file_path)
+                cls._delete_attachment_file(file_path)
             return None
         # Remove the generated follow-up operation as well, so it cannot outlive
         # the completed operation it was created from.
@@ -899,7 +922,6 @@ class MaintenanceV2Service:
 
     @classmethod
     def delete(cls, user_id, record_id):
-        from app.utils.files import delete_file
         record = cls._get_record(user_id, record_id)
         affected = set()
         attachment_paths = []
@@ -915,7 +937,7 @@ class MaintenanceV2Service:
         cls._recalculate_components(affected)
         db.session.commit()
         for file_path in attachment_paths:
-            delete_file(file_path)
+            cls._delete_attachment_file(file_path)
     @classmethod
     def _recalculate_components(cls, component_ids):
         for component_id in component_ids:
