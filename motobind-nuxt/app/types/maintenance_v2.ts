@@ -24,15 +24,6 @@ export interface MaintenanceRecordWork {
   source_work_id: number | null
 }
 
-export interface MaintenanceAttachment {
-  id: number
-  record_id: number
-  file_name: string
-  mime_type: string
-  file_size: number
-  created_at: string | null
-  download_url: string
-}
 
 export interface MaintenanceRecord {
   id: number
@@ -52,7 +43,6 @@ export interface MaintenanceRecord {
   updated_at: string | null
   cancelled_at: string | null
   works: MaintenanceRecordWork[]
-  attachments: MaintenanceAttachment[]
 }
 
 export interface MaintenanceWorkInput {
