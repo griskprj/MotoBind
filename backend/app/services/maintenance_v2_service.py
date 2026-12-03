@@ -3,7 +3,6 @@ from datetime import date, datetime, timedelta, timezone
 from app.exceptions import ForbiddenError, NotFoundError, ValidationError
 from app.extensions import db
 from app.models.maintenance_v2 import (
-    MaintenanceRecordAttachment,
     MaintenanceTemplate,
     MaintenanceRecord,
     MaintenanceRecordStatus,
@@ -104,129 +103,7 @@ class MaintenanceV2Service:
             "updated_at": record.updated_at.isoformat() if record.updated_at else None,
             "cancelled_at": record.cancelled_at.isoformat() if record.cancelled_at else None,
             "works": [cls._serialize_work(work) for work in record.works],
-            "attachments": [cls.serialize_attachment(item) for item in record.attachments],
         }
-
-    @staticmethod
-    def serialize_attachment(attachment):
-        return {
-            "id": attachment.id,
-            "record_id": attachment.record_id,
-            "file_name": attachment.file_name,
-            "mime_type": attachment.mime_type,
-            "file_size": attachment.file_size,
-            "created_at": attachment.created_at.isoformat() if attachment.created_at else None,
-            "download_url": f"/api/backend/v2/maintenance-records/{attachment.record_id}/attachments/{attachment.id}/file",
-        }
-
-    @classmethod
-    def list_attachments(cls, user_id, record_id):
-        record = cls._get_record(user_id, record_id)
-        return [cls.serialize_attachment(item) for item in record.attachments]
-
-    @staticmethod
-    def _delete_attachment_file(file_path):
-        """Best-effort filesystem cleanup after the database transaction commits."""
-        import os
-        from flask import current_app
-
-        if not file_path:
-            return
-        try:
-            full_path = os.path.join(current_app.config["UPLOAD_FOLDER"], file_path)
-            if os.path.isfile(full_path):
-                os.remove(full_path)
-        except OSError:
-            # The database row is already removed; log the orphan for later cleanup.
-            current_app.logger.exception(
-                "Не удалось удалить файл вложения обслуживания: %s", file_path
-            )
-
-    @classmethod
-    def add_attachment(cls, user_id, record_id, uploaded_file):
-        import os
-        import uuid
-        from flask import current_app
-
-        record = cls._get_record(user_id, record_id)
-        if not uploaded_file or not uploaded_file.filename:
-            raise ValidationError("Выберите файл")
-        raw_name = os.path.basename((uploaded_file.filename or "").replace("\\", "/"))
-        original_name = "".join(char for char in raw_name if char.isprintable()).strip()[:255] or "attachment"
-        extension = original_name.rsplit(".", 1)[-1].lower() if "." in original_name else ""
-        allowed = {"jpg", "jpeg", "png", "webp", "gif", "pdf"}
-        if extension not in allowed:
-            raise ValidationError("Можно прикреплять изображения JPG, PNG, WEBP, GIF и документы PDF")
-        uploaded_file.stream.seek(0, os.SEEK_END)
-        file_size = uploaded_file.stream.tell()
-        uploaded_file.stream.seek(0)
-        if file_size <= 0 or file_size > 10 * 1024 * 1024:
-            raise ValidationError("Размер файла должен быть не более 10 МБ")
-        if len(record.attachments) >= 10:
-            raise ValidationError("К одной записи можно прикрепить не более 10 файлов")
-
-        mime_type = uploaded_file.mimetype or "application/octet-stream"
-        if extension == "pdf":
-            if uploaded_file.stream.read(5) != b"%PDF-":
-                raise ValidationError("Файл не является корректным PDF-документом")
-        else:
-            try:
-                from PIL import Image
-                uploaded_file.stream.seek(0)
-                image = Image.open(uploaded_file.stream)
-                image.verify()
-                mime_type = "image/webp" if extension == "webp" else f"image/{'jpeg' if extension in ('jpg', 'jpeg') else extension}"
-            except Exception:
-                raise ValidationError("Файл изображения повреждён или имеет неверный формат")
-        uploaded_file.stream.seek(0)
-
-        relative_dir = os.path.join("maintenance_records", str(user_id), str(record_id))
-        upload_dir = os.path.join(current_app.config["UPLOAD_FOLDER"], relative_dir)
-        os.makedirs(upload_dir, exist_ok=True)
-        stored_name = f"{uuid.uuid4().hex}.{extension}"
-        relative_path = os.path.join(relative_dir, stored_name).replace(os.sep, "/")
-        absolute_path = os.path.join(current_app.config["UPLOAD_FOLDER"], relative_path)
-        try:
-            uploaded_file.save(absolute_path)
-        except Exception:
-            cls._delete_attachment_file(relative_path)
-            raise
-
-        attachment = MaintenanceRecordAttachment(
-            record_id=record.id, user_id=user_id, file_name=original_name,
-            file_path=relative_path, mime_type=mime_type, file_size=file_size,
-        )
-        db.session.add(attachment)
-        try:
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
-            cls._delete_attachment_file(relative_path)
-            raise
-        return cls.serialize_attachment(attachment)
-
-    @classmethod
-    def get_attachment_file(cls, user_id, record_id, attachment_id):
-        from app.models.maintenance_v2 import MaintenanceRecordAttachment
-        cls._get_record(user_id, record_id)
-        attachment = MaintenanceRecordAttachment.query.filter_by(
-            id=attachment_id, record_id=record_id, user_id=user_id,
-        ).first()
-        if not attachment:
-            raise NotFoundError("Вложение не найдено")
-        return attachment
-
-    @classmethod
-    def delete_attachment(cls, user_id, record_id, attachment_id):
-        attachment = cls.get_attachment_file(user_id, record_id, attachment_id)
-        path = attachment.file_path
-        db.session.delete(attachment)
-        try:
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
-            raise
-        cls._delete_attachment_file(path)
 
     @classmethod
     def create(cls, user_id, payload):
@@ -712,19 +589,9 @@ class MaintenanceV2Service:
 
         affected = {item.component_id for item in record.works if item.component_id}
         if len(record.works) == 1:
-            attachment_paths = []
-
-            def collect_attachments(current):
-                attachment_paths.extend(item.file_path for item in current.attachments)
-                for child in current.generated_records:
-                    collect_attachments(child)
-
-            collect_attachments(record)
             cls._delete_record_tree(record)
             cls._recalculate_components(affected)
             db.session.commit()
-            for file_path in attachment_paths:
-                cls._delete_attachment_file(file_path)
             return None
         # Remove the generated follow-up operation as well, so it cannot outlive
         # the completed operation it was created from.
@@ -924,11 +791,8 @@ class MaintenanceV2Service:
     def delete(cls, user_id, record_id):
         record = cls._get_record(user_id, record_id)
         affected = set()
-        attachment_paths = []
-
         def collect(current):
             affected.update(work.component_id for work in current.works if work.component_id)
-            attachment_paths.extend(item.file_path for item in current.attachments)
             for child in current.generated_records:
                 collect(child)
 
@@ -936,8 +800,6 @@ class MaintenanceV2Service:
         cls._delete_record_tree(record)
         cls._recalculate_components(affected)
         db.session.commit()
-        for file_path in attachment_paths:
-            cls._delete_attachment_file(file_path)
     @classmethod
     def _recalculate_components(cls, component_ids):
         for component_id in component_ids:
