@@ -71,7 +71,6 @@ async function submit() {
   if (!form.title.trim() || form.works.some(work => !work.title.trim())) {
     toast.error('Укажите название обслуживания и каждой работы'); return
   }
-  if (form.mode === 'planned' && !form.record && !form.planned_date && form.planned_mileage == null && false) return
   if (form.mode === 'completed' && !form.completed_date) { toast.error('Укажите дату выполнения'); return }
   if (form.works.some(work => work.repeat_enabled && !work.repeat_interval_km && !work.repeat_interval_days)) {
     toast.error('Для повторяющейся работы укажите интервал по пробегу или времени'); return
