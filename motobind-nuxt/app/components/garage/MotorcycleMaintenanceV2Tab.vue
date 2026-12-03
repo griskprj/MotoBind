@@ -149,37 +149,6 @@ async function load() {
   }
 }
 
-function formatFileSize(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`
-}
-async function uploadAttachments(record: MaintenanceRecord, event: Event) {
-  const input = event.target as HTMLInputElement
-  const files = Array.from(input.files || [])
-  if (!files.length) return
-  try {
-    for (const file of files) {
-      await api.maintenanceV2.uploadAttachment(record.id, file)
-    }
-    toast.success(files.length === 1 ? 'Файл прикреплён' : `Прикреплено файлов: ${files.length}`)
-    await load()
-  } catch (error: any) {
-    toast.error(error?.data?.message || error?.message || 'Не удалось прикрепить файл')
-    await load()
-  } finally {
-    input.value = ''
-  }
-}
-async function removeAttachment(record: MaintenanceRecord, attachmentId: number) {
-  if (!window.confirm('Удалить вложение?')) return
-  try {
-    await api.maintenanceV2.deleteAttachment(record.id, attachmentId)
-    await load()
-    toast.success('Вложение удалено')
-  } catch (error: any) {
-    toast.error(error?.data?.message || error?.message || 'Не удалось удалить вложение')
-  }
-}
 function openEdit(record: MaintenanceRecord) {
   editingRecord.value = record
   showCreate.value = true
@@ -367,23 +336,6 @@ watch(() => props.motorcycle.id, () => {
             </li>
           </ul>
           <p v-if="record.comment" class="record-comment">{{ record.comment }}</p>
-          <div class="record-attachments">
-            <div v-if="record.attachments?.length" class="attachment-list">
-              <div v-for="attachment in record.attachments" :key="attachment.id" class="attachment-item">
-                <a :href="attachment.download_url" target="_blank" rel="noopener noreferrer">
-                  <i :class="attachment.mime_type === 'application/pdf' ? 'fa-solid fa-file-pdf' : 'fa-regular fa-image'"></i>
-                  <span>{{ attachment.file_name }}</span>
-                  <small>{{ formatFileSize(attachment.file_size) }}</small>
-                </a>
-                <button type="button" class="icon-action danger" title="Удалить вложение" aria-label="Удалить вложение" @click="removeAttachment(record, attachment.id)"><i class="fa-solid fa-xmark"></i></button>
-              </div>
-            </div>
-            <label class="attachment-upload">
-              <i class="fa-solid fa-paperclip"></i> Прикрепить файл
-              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" multiple @change="uploadAttachments(record, $event)" />
-            </label>
-            <small class="attachment-hint">До 10 файлов на запись, не более 10 МБ каждый</small>
-          </div>
         </article>
       </section>
 
@@ -417,23 +369,6 @@ watch(() => props.motorcycle.id, () => {
             </li>
           </ul>
           <p v-if="record.comment" class="record-comment">{{ record.comment }}</p>
-          <div class="record-attachments">
-            <div v-if="record.attachments?.length" class="attachment-list">
-              <div v-for="attachment in record.attachments" :key="attachment.id" class="attachment-item">
-                <a :href="attachment.download_url" target="_blank" rel="noopener noreferrer">
-                  <i :class="attachment.mime_type === 'application/pdf' ? 'fa-solid fa-file-pdf' : 'fa-regular fa-image'"></i>
-                  <span>{{ attachment.file_name }}</span>
-                  <small>{{ formatFileSize(attachment.file_size) }}</small>
-                </a>
-                <button type="button" class="icon-action danger" title="Удалить вложение" aria-label="Удалить вложение" @click="removeAttachment(record, attachment.id)"><i class="fa-solid fa-xmark"></i></button>
-              </div>
-            </div>
-            <label class="attachment-upload">
-              <i class="fa-solid fa-paperclip"></i> Прикрепить файл
-              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" multiple @change="uploadAttachments(record, $event)" />
-            </label>
-            <small class="attachment-hint">До 10 файлов на запись, не более 10 МБ каждый</small>
-          </div>
         </article>
       </section>
     </div>
@@ -493,16 +428,6 @@ watch(() => props.motorcycle.id, () => {
 .section-head>span { color:var(--color-text-secondary); font-size:.85rem; }
 .record-card { padding:1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); margin-bottom:.8rem; }
 .record-actions { display:flex; gap:.75rem; align-items:center; }
-.record-attachments { display:flex; flex-direction:column; gap:.55rem; margin-top:.85rem; padding-top:.75rem; border-top:1px solid var(--color-border-light); }
-.attachment-list { display:flex; flex-direction:column; gap:.4rem; }
-.attachment-item { display:flex; align-items:center; justify-content:space-between; gap:.6rem; min-width:0; }
-.attachment-item a { display:flex; align-items:center; gap:.55rem; min-width:0; color:var(--color-text-secondary); text-decoration:none; font-size:var(--text-xs); }
-.attachment-item a:hover { color:var(--color-brand); }
-.attachment-item a span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.attachment-item a small { flex:none; color:var(--color-text-tertiary); }
-.attachment-upload { display:inline-flex; align-items:center; align-self:flex-start; gap:.4rem; color:var(--color-brand); font-size:var(--text-xs); cursor:pointer; }
-.attachment-upload input { display:none; }
-.attachment-hint { color:var(--color-text-tertiary); font-size:var(--text-xs); }
 .record-mode-switch { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:var(--radius-md); background:var(--color-surface-secondary); }
 .record-mode-switch button { display:flex; align-items:center; justify-content:center; gap:.5rem; min-height:40px; padding:.55rem .75rem; border:1px solid transparent; border-radius:var(--radius-sm); background:transparent; color:var(--color-text-secondary); font:inherit; font-size:var(--text-sm); cursor:pointer; }
 .record-mode-switch button.active { background:var(--color-surface); border-color:var(--color-border); color:var(--color-brand); font-weight:var(--fw-semibold); box-shadow:0 1px 3px rgba(0,0,0,.12); }
