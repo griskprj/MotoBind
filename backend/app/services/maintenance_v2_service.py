@@ -688,9 +688,20 @@ class MaintenanceV2Service:
 
         affected = {item.component_id for item in record.works if item.component_id}
         if len(record.works) == 1:
+            from app.utils.files import delete_file
+            attachment_paths = []
+
+            def collect_attachments(current):
+                attachment_paths.extend(item.file_path for item in current.attachments)
+                for child in current.generated_records:
+                    collect_attachments(child)
+
+            collect_attachments(record)
             cls._delete_record_tree(record)
             cls._recalculate_components(affected)
             db.session.commit()
+            for file_path in attachment_paths:
+                delete_file(file_path)
             return None
         # Remove the generated follow-up operation as well, so it cannot outlive
         # the completed operation it was created from.
