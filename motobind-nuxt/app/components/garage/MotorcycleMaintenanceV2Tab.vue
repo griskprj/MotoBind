@@ -6,15 +6,13 @@ import type {
   MaintenanceRecordWork,
   MaintenanceWorkInput,
 } from '~/types/maintenance_v2'
-import type { MotorcycleComponent } from '~/types/component'
 
-const props = defineProps<{ motorcycle: Motorcycle; initialComponentId?: number | null }>()
+const props = defineProps<{ motorcycle: Motorcycle }>()
 const emit = defineEmits<{ updated: []; 'event-saved': [] }>()
 
 const api = useApi()
 const toast = useToast()
 const records = ref<MaintenanceRecord[]>([])
-const components = ref<MotorcycleComponent[]>([])
 const loading = ref(true)
 const saving = ref(false)
 const showCreate = ref(false)
@@ -24,7 +22,6 @@ const today = new Date().toISOString().slice(0, 10)
 const editingCompletedWork = ref<{ record: MaintenanceRecord; work: MaintenanceRecordWork } | null>(null)
 const completedWorkForm = reactive({
   title: '',
-  component_id: null as number | null,
   kind: 'other' as MaintenanceWorkInput['kind'],
   completed_date: today,
   completed_mileage: null as number | null,
@@ -151,14 +148,6 @@ async function load() {
     loading.value = false
   }
 }
-async function loadComponents() {
-  try {
-    const result = await api.components.list(props.motorcycle.id)
-    components.value = result.components.filter(component => component.is_active)
-  } catch (error: any) {
-    toast.error(error?.data?.message || error?.message || 'Не удалось загрузить компоненты')
-  }
-}
 function openEdit(record: MaintenanceRecord) {
   editingRecord.value = record
   showCreate.value = true
@@ -193,7 +182,6 @@ async function completeSelectedWork() {
 function openCompletedWorkEdit(record: MaintenanceRecord, work: MaintenanceRecordWork) {
   editingCompletedWork.value = { record, work }
   completedWorkForm.title = work.title
-  completedWorkForm.component_id = work.component_id
   completedWorkForm.kind = work.kind
   completedWorkForm.completed_date = work.completed_date || today
   completedWorkForm.completed_mileage = work.completed_mileage
@@ -210,7 +198,6 @@ async function saveCompletedWork() {
       editingCompletedWork.value.work.id,
       {
         title: completedWorkForm.title.trim(),
-        component_id: completedWorkForm.component_id,
         kind: completedWorkForm.kind,
         completed_date: completedWorkForm.completed_date,
         completed_mileage: nullableNumber(completedWorkForm.completed_mileage),
@@ -275,20 +262,12 @@ function openCompletion(record: MaintenanceRecord, work: MaintenanceRecordWork) 
   completingWork.value = { record, work }
 }
 
-watch(() => props.initialComponentId, (componentId) => {
-  if (componentId == null) return
-  editingRecord.value = null
-  showCreate.value = true
-}, { immediate: true })
-
 onMounted(() => {
   void load()
-  void loadComponents()
 })
 
 watch(() => props.motorcycle.id, () => {
   void load()
-  void loadComponents()
 })
 </script>
 
@@ -304,7 +283,7 @@ watch(() => props.motorcycle.id, () => {
       </BaseButton>
     </header>
 
-    <MaintenanceTemplatesPanel :motorcycle="motorcycle" :components="components" @applied="load" />
+    <MaintenanceTemplatesPanel :motorcycle="motorcycle" @applied="load" />
 
     <div v-if="!loading && (dueSummary.overdue || dueSummary.soon)" class="due-overview">
       <div v-if="dueSummary.overdue" class="due-overview-item due-overview-item--overdue">
@@ -342,7 +321,6 @@ watch(() => props.motorcycle.id, () => {
             <li v-for="work in record.works" :key="work.id" class="work-row">
               <div class="work-info">
                 <strong>{{ work.title }}</strong>
-                <small v-if="work.component_id">{{ components.find(c => c.id === work.component_id)?.name || 'Компонент' }}</small>
                 <small v-if="work.note">{{ work.note }}</small>
                 <small v-if="repeatIntervalLabel(work)" class="repeat-info"><i class="fa-solid fa-rotate"></i> Повтор: {{ repeatIntervalLabel(work) }}</small>
               </div>
@@ -397,9 +375,7 @@ watch(() => props.motorcycle.id, () => {
     <MaintenanceRecordModal
       v-if="showCreate"
       :motorcycle="motorcycle"
-      :components="components"
       :record="editingRecord"
-      :initial-component-id="initialComponentId"
       @close="closeEditor"
       @saved="closeEditor(); load(); emit('updated'); emit('event-saved')"
     />
@@ -408,12 +384,6 @@ watch(() => props.motorcycle.id, () => {
       <form class="dialog compact-dialog" @submit.prevent="saveCompletedWork">
         <header class="dialog-head"><h3>Редактировать выполненную работу</h3><button type="button" class="icon-close" @click="editingCompletedWork = null">×</button></header>
         <label>Название работы<input v-model="completedWorkForm.title" required maxlength="120" /></label>
-        <label>Компонент
-          <select v-model.number="completedWorkForm.component_id">
-            <option :value="null">Без компонента</option>
-            <option v-for="component in components" :key="component.id" :value="component.id">{{ component.name }}</option>
-          </select>
-        </label>
         <label>Тип работы
           <select v-model="completedWorkForm.kind">
             <option value="other">Другое</option><option value="replace">Замена</option><option value="inspect">Осмотр</option><option value="adjust">Регулировка</option><option value="repair">Ремонт</option>
