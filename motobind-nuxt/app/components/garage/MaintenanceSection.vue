@@ -14,7 +14,10 @@ const showCompletedRecordForm = ref(false)
 const savingCompletedRecord = ref(false)
 const today = new Date().toISOString().slice(0, 10)
 const completedRecordForm = ref({
+  mode: 'completed' as 'planned' | 'completed',
   title: '',
+  planned_date: '',
+  planned_mileage: null as number | null,
   completed_date: today,
   completed_mileage: null as number | null,
   comment: '',
@@ -84,7 +87,10 @@ onMounted(() => {
 
 function openCompletedRecordCreate() {
   completedRecordForm.value = {
+    mode: 'completed',
     title: '',
+    planned_date: '',
+    planned_mileage: null,
     completed_date: today,
     completed_mileage: props.motorcycle.mileage ?? null,
     comment: '',
@@ -103,8 +109,16 @@ function removeCompletedWork(index: number) {
 
 async function saveCompletedRecord() {
   const form = completedRecordForm.value
-  if (!form.title.trim() || !form.completed_date || form.works.some(work => !work.title.trim())) {
-    toast.error('Укажите название обслуживания, дату и названия всех работ')
+  if (!form.title.trim() || form.works.some(work => !work.title.trim())) {
+    toast.error('Укажите название обслуживания и названия всех работ')
+    return
+  }
+  if (form.mode === 'completed' && !form.completed_date) {
+    toast.error('Укажите фактическую дату выполнения')
+    return
+  }
+  if (form.mode === 'planned' && !form.planned_date && form.planned_mileage == null) {
+    toast.error('Для планирования укажите дату или пробег')
     return
   }
   savingCompletedRecord.value = true
@@ -112,15 +126,19 @@ async function saveCompletedRecord() {
     const payload: MaintenanceRecordCreate = {
       motorcycle_id: props.motorcycle.id,
       title: form.title.trim(),
-      status: 'completed',
+      status: form.mode,
+      planned_date: form.mode === 'planned' ? (form.planned_date || null) : null,
+      planned_mileage: form.mode === 'planned' ? form.planned_mileage : null,
       comment: form.comment.trim() || null,
       works: form.works.map(work => ({
         title: work.title.trim(),
         component_id: work.component_id || null,
         kind: work.kind,
         category: work.kind,
-        completed_date: form.completed_date,
-        completed_mileage: form.completed_mileage,
+        ...(form.mode === 'completed' ? {
+          completed_date: form.completed_date,
+          completed_mileage: form.completed_mileage,
+        } : {}),
         cost: Number(work.cost || 0),
         note: work.note.trim() || null,
       })),
@@ -129,7 +147,7 @@ async function saveCompletedRecord() {
     showCompletedRecordForm.value = false
     await loadHistory()
     emit('updated')
-    toast.success('Выполненное обслуживание добавлено в историю')
+    toast.success(form.mode === 'completed' ? 'Выполненное обслуживание добавлено в историю' : 'Обслуживание запланировано')
   } catch (error: any) {
     toast.error(error?.data?.message || error?.message || 'Не удалось добавить обслуживание')
   } finally {
@@ -299,21 +317,35 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
       </div>
     </BaseModal>
 
-    <BaseModal v-if="showCompletedRecordForm" title="Добавить выполненное обслуживание" @close="showCompletedRecordForm = false">
+    <BaseModal v-if="showCompletedRecordForm" :title="completedRecordForm.mode === 'completed' ? 'Добавить обслуживание' : 'Запланировать обслуживание'" @close="showCompletedRecordForm = false">
       <form class="completed-record-form" @submit.prevent="saveCompletedRecord">
+        <div class="record-mode-switch" role="group" aria-label="Режим добавления обслуживания">
+          <button type="button" :class="{ active: completedRecordForm.mode === 'planned' }" @click="completedRecordForm.mode = 'planned'"><i class="fa-regular fa-calendar"></i> Планировать</button>
+          <button type="button" :class="{ active: completedRecordForm.mode === 'completed' }" @click="completedRecordForm.mode = 'completed'"><i class="fa-solid fa-check"></i> В историю</button>
+        </div>
         <label>Название обслуживания
           <input v-model="completedRecordForm.title" required maxlength="120" placeholder="Например, Плановое ТО" />
         </label>
         <div class="completed-record-grid">
-          <label>Дата выполнения
-            <input v-model="completedRecordForm.completed_date" type="date" required />
-          </label>
-          <label>Пробег, км
-            <input v-model.number="completedRecordForm.completed_mileage" type="number" min="0" placeholder="Необязательно" />
-          </label>
+          <template v-if="completedRecordForm.mode === 'planned'">
+            <label>Плановая дата
+              <input v-model="completedRecordForm.planned_date" type="date" />
+            </label>
+            <label>Плановый пробег, км
+              <input v-model.number="completedRecordForm.planned_mileage" type="number" min="0" placeholder="Необязательно" />
+            </label>
+          </template>
+          <template v-else>
+            <label>Дата выполнения
+              <input v-model="completedRecordForm.completed_date" type="date" required />
+            </label>
+            <label>Фактический пробег, км
+              <input v-model.number="completedRecordForm.completed_mileage" type="number" min="0" placeholder="Необязательно" />
+            </label>
+          </template>
         </div>
         <div class="completed-record-works-head">
-          <h4>Выполненные работы</h4>
+          <h4>{{ completedRecordForm.mode === 'planned' ? 'Работы' : 'Выполненные работы' }}</h4>
           <button type="button" class="history-add-work" @click="addCompletedWork"><i class="fa-solid fa-plus"></i> Добавить работу</button>
         </div>
         <div v-for="(work, index) in completedRecordForm.works" :key="index" class="completed-record-work">
@@ -350,7 +382,7 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
         </label>
         <div class="completed-record-footer">
           <BaseButton variant="ghost" type="button" @click="showCompletedRecordForm = false">Отмена</BaseButton>
-          <BaseButton variant="primary" type="submit" :disabled="savingCompletedRecord">{{ savingCompletedRecord ? 'Сохранение…' : 'Добавить в историю' }}</BaseButton>
+          <BaseButton variant="primary" type="submit" :disabled="savingCompletedRecord">{{ savingCompletedRecord ? 'Сохранение…' : completedRecordForm.mode === 'planned' ? 'Запланировать' : 'Добавить в историю' }}</BaseButton>
         </div>
       </form>
     </BaseModal>
@@ -524,6 +556,9 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
 .history-detail-work small { display:block; margin-top:3px; color:var(--color-text-secondary); }
 .history-detail-comment { color:var(--color-text-secondary); }
 .completed-record-form { display:flex; flex-direction:column; gap:var(--space-3); min-width:0; }
+.record-mode-switch { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:var(--radius-md); background:var(--color-surface-secondary); }
+.record-mode-switch button { display:flex; align-items:center; justify-content:center; gap:.5rem; min-height:40px; padding:.55rem .75rem; border:1px solid transparent; border-radius:var(--radius-sm); background:transparent; color:var(--color-text-secondary); font:inherit; font-size:var(--text-sm); cursor:pointer; }
+.record-mode-switch button.active { background:var(--color-surface); border-color:var(--color-border); color:var(--color-brand); font-weight:var(--fw-semibold); box-shadow:0 1px 3px rgba(0,0,0,.12); }
 .completed-record-form label { display:flex; flex-direction:column; gap:.35rem; color:var(--color-text-secondary); font-size:var(--text-sm); min-width:0; }
 .completed-record-form input,.completed-record-form select,.completed-record-form textarea { width:100%; min-width:0; padding:.65rem .75rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-background); color:var(--color-text); font:inherit; }
 .completed-record-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
