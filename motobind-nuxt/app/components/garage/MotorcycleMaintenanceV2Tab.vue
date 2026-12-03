@@ -32,9 +32,12 @@ const completedWorkForm = reactive({
   note: '',
 })
 const form = reactive({
+  mode: 'planned' as 'planned' | 'completed',
   title: '',
   planned_date: '',
   planned_mileage: null as number | null,
+  completed_date: today,
+  completed_mileage: null as number | null,
   comment: '',
   works: [{ title: '', component_id: null as number | null, kind: 'other' as MaintenanceWorkInput['kind'], cost: 0, note: '', schedule_mode: 'inherit' as MaintenanceWorkInput['schedule_mode'], planned_date: null as string | null, planned_mileage: null as number | null, repeat_enabled: false, repeat_interval_km: null as number | null, repeat_interval_days: null as number | null }] as MaintenanceWorkInput[],
 })
@@ -155,9 +158,12 @@ function removeWork(index: number) {
   if (form.works.length > 1) form.works.splice(index, 1)
 }
 function resetForm() {
+  form.mode = 'planned'
   form.title = ''
   form.planned_date = ''
   form.planned_mileage = null
+  form.completed_date = today
+  form.completed_mileage = currentMileage.value
   form.comment = ''
   form.works = [{ title: '', component_id: null, kind: 'other', cost: 0, note: '', schedule_mode: 'inherit', planned_date: null, planned_mileage: null, repeat_enabled: false, repeat_interval_km: null, repeat_interval_days: null }]
 }
@@ -231,8 +237,12 @@ async function createRecord() {
       toast.error('Для повторяющейся работы укажите интервал по пробегу или времени')
       return
     }
-    if (form.works.some(w => w.schedule_mode === 'custom' && !w.planned_date && w.planned_mileage == null)) {
+    if (form.mode === 'planned' && form.works.some(w => w.schedule_mode === 'custom' && !w.planned_date && w.planned_mileage == null)) {
       toast.error('Для индивидуального срока укажите дату или пробег')
+      return
+    }
+    if (form.mode === 'completed' && !form.completed_date) {
+      toast.error('Укажите фактическую дату выполнения')
       return
     }
     if (editingRecord.value) {
@@ -252,11 +262,18 @@ async function createRecord() {
     const payload: MaintenanceRecordCreate = {
       motorcycle_id: props.motorcycle.id,
       title: form.title.trim(),
-      status: 'planned',
-      planned_date: form.planned_date || null,
-      planned_mileage: form.planned_mileage,
+      status: form.mode,
+      planned_date: form.mode === 'planned' ? (form.planned_date || null) : null,
+      planned_mileage: form.mode === 'planned' ? nullableNumber(form.planned_mileage) : null,
       comment: form.comment || null,
-      works: buildWorksPayload(),
+      works: buildWorksPayload().map(work => form.mode === 'completed' ? ({
+        ...work,
+        completed_date: form.completed_date,
+        completed_mileage: nullableNumber(form.completed_mileage),
+        schedule_mode: 'inherit' as const,
+        planned_date: null,
+        planned_mileage: null,
+      }) : work),
     }
     await api.maintenanceV2.create(payload)
     closeEditor()
@@ -503,11 +520,19 @@ watch(() => props.motorcycle.id, () => {
 
     <div v-if="showCreate" class="modal-backdrop" @click.self="showCreate = false">
       <form class="dialog" @submit.prevent="createRecord">
-        <header class="dialog-head"><h3>{{ editingRecord ? 'Редактировать обслуживание' : 'Новое обслуживание' }}</h3><button type="button" class="icon-close" @click="closeEditor">×</button></header>
+        <header class="dialog-head"><h3>{{ editingRecord ? 'Редактировать обслуживание' : form.mode === 'planned' ? 'Запланировать обслуживание' : 'Добавить выполненное обслуживание' }}</h3><button type="button" class="icon-close" @click="closeEditor">×</button></header>
+        <div v-if="!editingRecord" class="record-mode-switch" role="group" aria-label="Режим добавления обслуживания">
+          <button type="button" :class="{ active: form.mode === 'planned' }" @click="form.mode = 'planned'"><i class="fa-regular fa-calendar"></i> Планировать</button>
+          <button type="button" :class="{ active: form.mode === 'completed' }" @click="form.mode = 'completed'"><i class="fa-solid fa-check"></i> В историю</button>
+        </div>
         <label>Название обслуживания<input v-model="form.title" required maxlength="120" placeholder="Например, Плановое ТО" /></label>
-        <div class="form-grid">
+        <div v-if="form.mode === 'planned' || editingRecord" class="form-grid">
           <label>Плановая дата<input v-model="form.planned_date" type="date" /></label>
           <label>Плановый пробег<input v-model.number="form.planned_mileage" type="number" min="0" placeholder="км" /></label>
+        </div>
+        <div v-else class="form-grid">
+          <label>Дата выполнения<input v-model="form.completed_date" type="date" required /></label>
+          <label>Фактический пробег<input v-model.number="form.completed_mileage" type="number" min="0" placeholder="км" /></label>
         </div>
         <div class="works-head"><h4>Работы</h4><button type="button" class="text-action" @click="addWork">+ Добавить работу</button></div>
         <div v-for="(work, index) in form.works" :key="index" class="work-editor">
@@ -515,11 +540,13 @@ watch(() => props.motorcycle.id, () => {
             <label>Название работы<input v-model="work.title" required placeholder="Например, Замена масла" /></label>
             <label>Компонент<select v-model.number="work.component_id"><option :value="null">Без компонента</option><option v-for="component in components" :key="component.id" :value="component.id">{{ component.name }}</option></select></label>
           </div>
+          <template v-if="form.mode === 'planned' || editingRecord">
           <label class="schedule-toggle"><input v-model="work.schedule_mode" type="checkbox" true-value="custom" false-value="inherit" /> Индивидуальный срок для этой работы</label>
           <div v-if="work.schedule_mode === 'custom'" class="form-grid">
             <label>Срок по дате<input v-model="work.planned_date" type="date" /></label>
             <label>Срок по пробегу<input v-model.number="work.planned_mileage" type="number" min="0" placeholder="км" /></label>
           </div>
+          </template>
           <label class="schedule-toggle"><input v-model="work.repeat_enabled" type="checkbox" /> Повторять после выполнения</label>
           <div v-if="work.repeat_enabled" class="form-grid">
             <label>Повтор через, км<input v-model.number="work.repeat_interval_km" type="number" min="1" placeholder="Необязательно" /></label>
@@ -532,7 +559,7 @@ watch(() => props.motorcycle.id, () => {
           <button v-if="form.works.length > 1" type="button" class="icon-action danger" title="Удалить работу" aria-label="Удалить работу" @click="removeWork(index)"><i class="fa-solid fa-trash"></i></button>
         </div>
         <label>Комментарий<textarea v-model="form.comment" rows="2" placeholder="Дополнительная информация" /></label>
-        <footer class="dialog-actions"><BaseButton variant="secondary" type="button" @click="closeEditor">Отмена</BaseButton><BaseButton variant="primary" type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : (editingRecord ? 'Сохранить изменения' : 'Создать обслуживание') }}</BaseButton></footer>
+        <footer class="dialog-actions"><BaseButton variant="secondary" type="button" @click="closeEditor">Отмена</BaseButton><BaseButton variant="primary" type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : editingRecord ? 'Сохранить изменения' : form.mode === 'planned' ? 'Запланировать' : 'Добавить в историю' }}</BaseButton></footer>
       </form>
     </div>
 
@@ -589,6 +616,9 @@ watch(() => props.motorcycle.id, () => {
 .section-head>span { color:var(--color-text-secondary); font-size:.85rem; }
 .record-card { padding:1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); margin-bottom:.8rem; }
 .record-actions { display:flex; gap:.75rem; align-items:center; }
+.record-mode-switch { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:var(--radius-md); background:var(--color-surface-secondary); }
+.record-mode-switch button { display:flex; align-items:center; justify-content:center; gap:.5rem; min-height:40px; padding:.55rem .75rem; border:1px solid transparent; border-radius:var(--radius-sm); background:transparent; color:var(--color-text-secondary); font:inherit; font-size:var(--text-sm); cursor:pointer; }
+.record-mode-switch button.active { background:var(--color-surface); border-color:var(--color-border); color:var(--color-brand); font-weight:var(--fw-semibold); box-shadow:0 1px 3px rgba(0,0,0,.12); }
 .icon-actions { gap:.35rem; }
 .icon-action { display:inline-grid; place-items:center; width:2.15rem; height:2.15rem; flex:0 0 auto; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-text-secondary); cursor:pointer; transition:background .15s ease,color .15s ease,border-color .15s ease; }
 .icon-action:hover { color:var(--color-brand); border-color:var(--color-brand); }
