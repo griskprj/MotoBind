@@ -107,5 +107,12 @@ export interface MaintenanceTemplateInput {
   motorcycle_id?: number | null
   title: string
   description?: string | null
-  works: Omit<MaintenanceTemplateWork, 'id'>[]
+  works: Array<{
+    title: string
+    category?: string
+    kind: MaintenanceWorkKind
+    sort_order?: number
+    component_id?: number | null
+    component_template_key?: string | null
+  }>
 }
