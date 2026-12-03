@@ -166,7 +166,6 @@ function openEdit(record: MaintenanceRecord) {
 function closeEditor() {
   showCreate.value = false
   editingRecord.value = null
-  resetForm()
 }
 async function completeSelectedWork() {
   if (!completingWork.value) return
