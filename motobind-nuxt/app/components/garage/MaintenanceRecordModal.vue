@@ -53,7 +53,7 @@ function hydrate() {
 function addWork() { form.works.push(emptyWork()) }
 function removeWork(index: number) { if (form.works.length > 1) form.works.splice(index, 1) }
 function nullableNumber(value: number | null | undefined) {
-  if (value == null || value === ('' as unknown)) return null
+  if (value == null || (value as unknown) === '') return null
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : null
 }
@@ -159,6 +159,21 @@ watch(() => [props.record, props.initialComponentId, props.motorcycle.id], hydra
 </template>
 
 <style scoped>
+.modal-backdrop { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:1rem; background:rgba(0,0,0,.55); overflow-y:auto; }
+.dialog { width:min(100%,680px); max-height:calc(100vh - 2rem); overflow-y:auto; display:flex; flex-direction:column; gap:1rem; padding:1.25rem; border-radius:var(--radius-lg); background:var(--color-surface); box-shadow:0 18px 60px rgba(0,0,0,.25); }
+.dialog-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.dialog-head h3,.works-head h4 { margin:0; }
+.icon-close { border:0; background:none; font-size:1.6rem; color:var(--color-text-secondary); cursor:pointer; }
+.dialog label { display:flex; flex-direction:column; gap:.35rem; font-size:.85rem; color:var(--color-text-secondary); }
+.dialog input,.dialog select,.dialog textarea { width:100%; min-width:0; padding:.65rem .75rem; color:var(--color-text); background:var(--color-background); border:1px solid var(--color-border); border-radius:var(--radius-md); font:inherit; }
+.form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
+.work-editor { display:flex; flex-direction:column; gap:.7rem; padding:.8rem; border:1px solid var(--color-border); border-radius:var(--radius-md); }
+.works-head { display:flex; align-items:center; justify-content:space-between; gap:.8rem; }
+.dialog-actions { display:flex; justify-content:flex-end; gap:.6rem; padding-top:.3rem; }
+.text-action { border:0; background:none; color:var(--color-brand); cursor:pointer; font:inherit; font-size:.85rem; }
+.icon-action { display:inline-grid; place-items:center; width:2.15rem; height:2.15rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-text-secondary); cursor:pointer; }
+.icon-action.danger { color:var(--color-danger); }
+@media(max-width:560px) { .form-grid { grid-template-columns:1fr; } }
 .record-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:var(--radius-md);background:var(--color-surface-secondary)}
 .record-mode-switch button{display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:40px;padding:.55rem .75rem;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--color-text-secondary);font:inherit;font-size:var(--text-sm);cursor:pointer}
 .record-mode-switch button.active{background:var(--color-surface);border-color:var(--color-border);color:var(--color-brand);font-weight:var(--fw-semibold);box-shadow:0 1px 3px rgba(0,0,0,.12)}
