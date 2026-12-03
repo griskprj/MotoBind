@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, request, current_app, send_from_directory
+from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 
 from app.schemas.maintenance_v2 import (
