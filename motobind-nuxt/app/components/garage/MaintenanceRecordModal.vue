@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import type { Motorcycle } from '~/types'
-import type { MotorcycleComponent } from '~/types/component'
 import type { MaintenanceRecord, MaintenanceRecordCreate, MaintenanceRecordWork, MaintenanceWorkInput } from '~/types/maintenance_v2'
 
 const props = defineProps<{
   motorcycle: Motorcycle
-  components: MotorcycleComponent[]
   record?: MaintenanceRecord | null
-  initialComponentId?: number | null
 }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 const api = useApi()
@@ -26,29 +23,25 @@ const form = reactive({
   comment: '',
   works: [] as EditorWork[],
 })
-function emptyWork(componentId: number | null = null): EditorWork {
-  return { title: '', component_id: componentId, kind: 'other', cost: 0, note: '', schedule_mode: 'inherit', planned_date: null, planned_mileage: null, repeat_enabled: false, repeat_interval_km: null, repeat_interval_days: null }
+function emptyWork(): EditorWork {
+  return { title: '', kind: 'other', cost: 0, note: '', schedule_mode: 'inherit', planned_date: null, planned_mileage: null, repeat_enabled: false, repeat_interval_km: null, repeat_interval_days: null }
 }
 function hydrate() {
   const record = props.record
   form.mode = 'planned'
-  form.title = record?.title || (props.initialComponentId ? 'Обслуживание компонента' : '')
+  form.title = record?.title || ''
   form.planned_date = record?.planned_date || ''
   form.planned_mileage = record?.planned_mileage ?? null
   form.completed_date = today
   form.completed_mileage = props.motorcycle.mileage ?? null
   form.comment = record?.comment || ''
   form.works = record ? record.works.map((work: MaintenanceRecordWork) => ({
-    id: work.id, title: work.title, component_id: work.component_id, kind: work.kind, category: work.category,
+    id: work.id, title: work.title, kind: work.kind, category: work.category,
     cost: work.cost, note: work.note || '', schedule_mode: work.schedule_mode,
     planned_date: work.schedule_mode === 'custom' ? work.planned_date : null,
     planned_mileage: work.schedule_mode === 'custom' ? work.planned_mileage : null,
     repeat_enabled: work.repeat_enabled, repeat_interval_km: work.repeat_interval_km, repeat_interval_days: work.repeat_interval_days,
-  })) : [emptyWork(props.initialComponentId ?? null)]
-  if (props.initialComponentId) {
-    const component = props.components.find(item => item.id === props.initialComponentId)
-    if (component && !form.works[0].title) form.works[0].title = component.name
-  }
+  })) : [emptyWork()]
 }
 function addWork() { form.works.push(emptyWork()) }
 function removeWork(index: number) { if (form.works.length > 1) form.works.splice(index, 1) }
@@ -62,7 +55,7 @@ function worksPayload() {
     ...work, title: work.title.trim(), schedule_mode: work.schedule_mode || 'inherit',
     planned_date: work.schedule_mode === 'custom' ? work.planned_date || null : null,
     planned_mileage: work.schedule_mode === 'custom' ? nullableNumber(work.planned_mileage) : null,
-    component_id: work.component_id || null, cost: Number(work.cost || 0),
+    cost: Number(work.cost || 0),
     repeat_interval_km: work.repeat_enabled ? nullableNumber(work.repeat_interval_km) : null,
     repeat_interval_days: work.repeat_enabled ? nullableNumber(work.repeat_interval_days) : null,
   }))
@@ -104,7 +97,7 @@ async function submit() {
     toast.error(error?.data?.message || error?.message || 'Не удалось сохранить обслуживание')
   } finally { saving.value = false }
 }
-watch(() => [props.record, props.initialComponentId, props.motorcycle.id], hydrate, { immediate: true })
+watch(() => [props.record, props.motorcycle.id], hydrate, { immediate: true })
 </script>
 
 <template>
@@ -131,7 +124,6 @@ watch(() => [props.record, props.initialComponentId, props.motorcycle.id], hydra
       <div v-for="(work, index) in form.works" :key="index" class="work-editor">
         <div class="form-grid">
           <label>Название работы<input v-model="work.title" required placeholder="Например, Замена масла" /></label>
-          <label>Компонент<select v-model.number="work.component_id"><option :value="null">Без компонента</option><option v-for="component in components" :key="component.id" :value="component.id">{{ component.name }}</option></select></label>
         </div>
         <template v-if="form.mode === 'planned' || record">
           <label class="schedule-toggle"><input v-model="work.schedule_mode" type="checkbox" true-value="custom" false-value="inherit" /> Индивидуальный срок для этой работы</label>
