@@ -135,7 +135,8 @@ class MaintenanceV2Service:
         record = cls._get_record(user_id, record_id)
         if not uploaded_file or not uploaded_file.filename:
             raise ValidationError("Выберите файл")
-        original_name = secure_filename(uploaded_file.filename) or "attachment"
+        raw_name = os.path.basename((uploaded_file.filename or "").replace("\\", "/"))
+        original_name = "".join(char for char in raw_name if char.isprintable()).strip()[:255] or "attachment"
         extension = original_name.rsplit(".", 1)[-1].lower() if "." in original_name else ""
         allowed = {"jpg", "jpeg", "png", "webp", "gif", "pdf"}
         if extension not in allowed:
