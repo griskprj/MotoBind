@@ -58,9 +58,6 @@ function addWork() {
 function removeWork(index: number) {
   if (form.works.length > 1) form.works.splice(index, 1)
 }
-function changeScope() {
-
-}
 async function saveTemplate() {
   const isEditing = Boolean(editing.value)
   if (!form.title.trim() || form.works.some(work => !work.title.trim())) {
@@ -163,7 +160,7 @@ onMounted(load)
         <header class="dialog-head"><h3>{{ editing ? 'Редактировать шаблон' : 'Новый шаблон' }}</h3><button type="button" class="icon-close" @click="editorOpen = false">×</button></header>
         <label>Название шаблона<input v-model="form.title" required maxlength="120" placeholder="Например, Подготовка к сезону" /></label>
         <label>Описание<textarea v-model="form.description" rows="2" placeholder="Для чего предназначен этот набор работ" /></label>
-        <label>Область применения<select v-model="form.scope" :disabled="!!editing" @change="changeScope"><option value="motorcycle">Только этот мотоцикл</option><option value="account">Для всех моих мотоциклов</option></select></label>
+        <label>Область применения<select v-model="form.scope" :disabled="!!editing" ><option value="motorcycle">Только этот мотоцикл</option><option value="account">Для всех моих мотоциклов</option></select></label>
         <div class="works-title"><strong>Работы в шаблоне</strong><button type="button" class="text-action" @click="addWork">+ Добавить работу</button></div>
         <div v-for="(work, index) in form.works" :key="index" class="template-work">
           <label>Название<input v-model="work.title" required placeholder="Например, Замена моторного масла" /></label>
