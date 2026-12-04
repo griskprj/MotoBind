@@ -185,8 +185,10 @@
 }
 
 [data-theme='light'] {
-  // Editorial palette — light alternative
-  --color-editorial-black: #151419;
+  color-scheme: light;
+
+  // Editorial palette
+  --color-editorial-black: #17151A;
   --color-editorial-ink: #F7F6F8;
   --color-editorial-panel: #FFFFFF;
   --color-editorial-paper: #17151A;
@@ -196,19 +198,11 @@
   --color-overlay: rgb(0 0 0 / 55%);
   --color-scrim: rgb(0 0 0 / 32%);
   --color-selection: rgb(109 53 216 / 18%);
-  --font-display: var(--font-sans);
-  --fw-black: 900;
-  --tracking-tight: -0.045em;
-  --tracking-wide: 0.16em;
 
-  color-scheme: light;
-
-  // ==========================================================
   // Brand
-  // ==========================================================
-  --color-brand: #6D4AFF;
-  --color-brand-hover: #5A3AE0;
-  --color-brand-active: #4A2FC2;
+  --color-brand: #6D35D8;
+  --color-brand-hover: #5A2DB8;
+  --color-brand-active: #482397;
   --color-brand-soft: #EFEBFF;
   --color-brand-soft-hover: #E4DDFF;
 
@@ -217,265 +211,93 @@
   --color-primary-active: var(--color-brand-active);
   --color-primary-light: var(--color-brand-soft);
 
-  // ==========================================================
-  // Backgrounds
-  // ==========================================================
+  // Backgrounds and surfaces
   --color-bg: #F7F7FA;
   --color-bg-secondary: #EEF0F4;
-
   --color-surface: #FFFFFF;
   --color-surface-secondary: #F8F9FB;
   --color-surface-hover: #F0F2F5;
   --color-surface-active: #E9EBF0;
 
-  // ==========================================================
-  // Sidebar / Header (в светлой теме — светлые)
-  // ==========================================================
+  // Sidebar and header
   --color-sidebar: #FFFFFF;
   --color-sidebar-secondary: #F8F9FB;
   --color-sidebar-hover: #F0F2F5;
   --color-sidebar-active: #E9EBF0;
-
   --color-header: #FFFFFF;
 
-  // ==========================================================
   // Text
-  // ==========================================================
   --color-text: #171B21;
   --color-text-secondary: #66707D;
   --color-text-tertiary: #929BA7;
   --color-text-disabled: #B5BCC5;
-
   --color-text-inverse: #FFFFFF;
   --color-text-inverse-secondary: #C8D0D9;
 
-  // ==========================================================
   // Borders
-  // ==========================================================
   --color-border: #DDE1E7;
   --color-border-light: #E9ECF0;
   --color-border-dark: #C9CED6;
 
-  // ==========================================================
   // Status
-  // ==========================================================
   --color-success: #18A66A;
   --color-success-soft: #E7F7F0;
   --color-success-strong: #128455;
-
   --color-warning: #D88919;
   --color-warning-soft: #FFF4DF;
   --color-warning-strong: #B56F0F;
-
   --color-danger: #D94A4A;
   --color-danger-soft: #FCEAEA;
   --color-danger-strong: #B93636;
-
   --color-info: #3E82D7;
   --color-info-soft: #EAF3FD;
   --color-info-strong: #2E68B3;
 
-  // ==========================================================
-  // Focus
-  // ==========================================================
-  --color-focus: rgb(109 74 255 / 35%);
+  // Focus and shadows
+  --color-focus: rgb(109 53 216 / 35%);
   --shadow-focus: 0 0 0 3px var(--color-focus);
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 5%);
+  --shadow-md: 0 4px 12px rgb(16 24 40 / 7%);
+  --shadow-lg: 0 10px 30px rgb(16 24 40 / 10%);
+  --shadow-modal: 0 8px 24px rgb(16 24 40 / 14%);
 
-  // ==========================================================
-  // Shadows
-  // ==========================================================
-  --shadow-sm: 0 1px 2px rgb(16 24 40 / 4%);
-  --shadow-md: 0 4px 12px rgb(16 24 40 / 6%);
-  --shadow-lg: 0 10px 30px rgb(16 24 40 / 8%);
-  --shadow-modal: 0 8px 24px rgb(16 24 40 / 12%);
+  // Editorial geometry — restrained, but legible on light surfaces
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
 
-  // ==========================================================
-  // Spacing
-  // ==========================================================
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-8: 48px;
-  --space-10: 64px;
-  --space-12: 96px;
-
-  // ==========================================================
-  // Typography
-  // ==========================================================
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Courier New',
-    monospace;
-
-  --text-xs: 0.75rem;    // 12
-  --text-sm: 0.875rem;   // 14
-  --text-base: 1rem;     // 16
-  --text-lg: 1.125rem;   // 18
-  --text-xl: 1.25rem;    // 20
-  --text-2xl: 1.5rem;    // 24
-  --text-3xl: 2rem;      // 32
-  --text-4xl: 2.5rem;    // 40
-
-  --fw-normal: 400;
-  --fw-medium: 500;
-  --fw-semibold: 600;
-  --fw-bold: 700;
-
-  --leading-tight: 1.2;
-  --leading-base: 1.5;
-  --leading-relaxed: 1.6;
-
-  // ==========================================================
-  // Radius
-  // ==========================================================
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
-  --radius-full: 9999px;
-
-  // ==========================================================
-  // Transitions
-  // ==========================================================
-  --transition-fast: 150ms ease;
-  --transition-base: 250ms ease;
-  --transition-slow: 400ms ease;
-
-  // ==========================================================
-  // Z-index
-  // ==========================================================
-  --z-dropdown: 100;
-  --z-sticky: 200;
-  --z-overlay: 1000;
-  --z-modal: 1100;
-  --z-popover: 1200;
-  --z-toast: 1300;
-
-  // Shared scale
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-8: 48px;
-  --space-10: 64px;
-  --space-12: 96px;
-
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Courier New', monospace;
-  --font-display: var(--font-sans);
-
-  --text-xs: .75rem;
-  --text-sm: .875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.25rem;
-  --text-2xl: 1.5rem;
-  --text-3xl: 2rem;
-  --text-4xl: 2.5rem;
-
-  --fw-normal: 400;
-  --fw-medium: 500;
-  --fw-semibold: 600;
-  --fw-bold: 700;
-  --fw-black: 900;
-  --leading-tight: 1.2;
-  --leading-base: 1.5;
-  --leading-relaxed: 1.6;
-  --tracking-tight: -.045em;
-  --tracking-wide: .16em;
-
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 4px;
-  --radius-xl: 6px;
-  --radius-full: 9999px;
-
-  --transition-fast: 150ms ease;
-  --transition-base: 250ms ease;
-  --transition-slow: 400ms ease;
-
-  --z-dropdown: 100;
-  --z-sticky: 200;
-  --z-overlay: 1000;
-  --z-modal: 1100;
-  --z-popover: 1200;
-  --z-toast: 1300;
-
-  // Editorial palette
-  --color-editorial-black: #080809;
-  --color-editorial-ink: #0D0D10;
-  --color-editorial-panel: #131316;
-  --color-editorial-paper: #F4F3F1;
-  --color-editorial-muted: #9B989F;
-  --color-editorial-line: rgb(255 255 255 / 13%);
-  --color-editorial-purple: #8B35FF;
-
-  // Semantic aliases for surfaces and interaction
-  --color-overlay: rgb(0 0 0 / 72%);
-  --color-scrim: rgb(0 0 0 / 48%);
-  --color-selection: rgb(139 53 255 / 28%);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 24%);
-  --shadow-md: 0 6px 18px rgb(0 0 0 / 30%);
-  --shadow-lg: 0 16px 42px rgb(0 0 0 / 38%);
-  --shadow-modal: 0 18px 56px rgb(0 0 0 / 58%);
-
-  // Editorial geometry
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 4px;
-  --radius-xl: 6px;
-
-  // Type scale and weights
-  --font-display: var(--font-sans);
-  --fw-black: 900;
-  --tracking-tight: -0.045em;
-  --tracking-wide: 0.16em;
-
-  // ==========================================================
-  // Bridge (LEGACY — использовать только в старом коде)
-  // ==========================================================
+  // Legacy aliases must follow the active theme
   --bg-primary: var(--color-bg);
   --bg-secondary: var(--color-bg-secondary);
   --bg-card: var(--color-surface);
   --bg-card-hover: var(--color-surface-hover);
-  --bg-input: var(--color-surface);
-  --bg-dropdown: var(--color-surface);
-
+  --bg-input: var(--color-surface-secondary);
+  --bg-dropdown: var(--color-surface-secondary);
   --text-primary: var(--color-text);
   --text-secondary: var(--color-text-secondary);
   --text-muted: var(--color-text-tertiary);
   --text-inverse: var(--color-text-inverse);
-
   --border-color: var(--color-border);
   --border-light: var(--color-border-light);
   --border-input: var(--color-border);
-
   --accent: var(--color-brand);
   --accent-hover: var(--color-brand-hover);
   --accent-light: var(--color-brand-soft);
   --accent-trans: color-mix(in srgb, var(--color-brand) 15%, transparent);
   --accent-text: var(--color-brand);
-
   --danger: var(--color-danger);
   --danger-hover: var(--color-danger-strong);
   --danger-trans: color-mix(in srgb, var(--color-danger) 15%, transparent);
   --danger-text: var(--color-danger);
-
   --success: var(--color-success);
   --success-hover: var(--color-success-strong);
   --success-trans: color-mix(in srgb, var(--color-success) 15%, transparent);
   --success-text: var(--color-success);
-
   --warning: var(--color-warning);
   --warning-hover: var(--color-warning-strong);
   --warning-trans: color-mix(in srgb, var(--color-warning) 15%, transparent);
   --warning-text: var(--color-warning);
-
   --info: var(--color-info);
   --info-hover: var(--color-info-strong);
   --info-trans: color-mix(in srgb, var(--color-info) 15%, transparent);
