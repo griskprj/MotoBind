@@ -32,6 +32,9 @@ body {
     background-color var(--transition-base),
     color var(--transition-base);
   text-rendering: optimizeLegibility;
+  accent-color: var(--color-brand);
+  scrollbar-color: var(--color-border-dark) var(--color-bg);
+  scrollbar-width: thin;
 }
 
 img,
@@ -83,4 +86,20 @@ ol {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+
+// Editorial interaction defaults
+::selection {
+  color: var(--color-text);
+  background: var(--color-selection);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+}
+
+:where(input, textarea, select) {
+  color-scheme: inherit;
 }
