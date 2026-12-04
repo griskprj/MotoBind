@@ -7,12 +7,10 @@ const { resolvedTheme, toggleTheme } = useTheme()
 
 const ctaLink = computed(() => auth.isAuthenticated ? '/garage' : '/login')
 
-// Плавное появление при скролле
 const observer = ref<IntersectionObserver | null>(null)
 const animatedElements = ref<HTMLElement[]>([])
 
 onMounted(() => {
-  // Настраиваем IntersectionObserver для анимаций
   observer.value = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
@@ -22,7 +20,6 @@ onMounted(() => {
     })
   }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' })
 
-  // Находим все элементы с классом .reveal и подписываемся
   document.querySelectorAll('.reveal').forEach((el) => {
     observer.value?.observe(el)
   })
@@ -65,7 +62,7 @@ onBeforeUnmount(() => {
       <div class="hero-shade" aria-hidden="true"></div>
       <div class="container hero-inner">
         <div class="hero-content">
-          <p class="hero-kicker"><span></span> МОТОЦИКЛЬНАЯ ЭНЦИКЛОПЕДИЯ И ИНСТРУМЕНТАРИЙ</p>
+          <p class="hero-kicker"><span></span> МОТОЦИКЛЕТНАЯ ЭНЦИКЛОПЕДИЯ И ИНСТРУМЕНТАРИЙ</p>
           <h1 class="hero-title">ТВОЙ МОТОЦИКЛ.<br><span>ПОД ТВОИМ</span><br>КОНТРОЛЕМ.</h1>
           <p class="hero-desc">Обслуживание, история работ, технические мануалы и знания — в одном пространстве для тех, кто действительно ездит.</p>
           <div class="hero-buttons">
@@ -75,7 +72,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="hero-index"><span class="hero-index-line"></span><span>01 / 04</span><span>ТЕХНИКА · УХОД · ДВИЖЕНИЕ</span></div>
       </div>
-      <div class="hero-bottom container"><span>МОТОЦИКЛИЗМ — ЭТО БОЛЬШЕ, ЧЕМ ПОЕЗДКА</span><span class="hero-scroll">ЛИСТАЙТЕ ВНИЗ <i class="fa-solid fa-arrow-down"></i></span></div>
+      <div class="hero-bottom container"><span>МОТОЦИКЛ — ЭТО БОЛЬШЕ, ЧЕМ ПОЕЗДКА</span><span class="hero-scroll">ЛИСТАЙТЕ ВНИЗ <i class="fa-solid fa-arrow-down"></i></span></div>
     </section>
 
     <!-- ФИЧИ -->
