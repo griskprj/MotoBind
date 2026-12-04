@@ -22,7 +22,6 @@ const sortAsc = ref(true)
 const editorMotorcycle = ref<Motorcycle | null>(null)
 const editingRecord = ref<MaintenanceRecord | null>(null)
 const completionRecord = ref<MaintenanceRecord | null>(null)
-const saving = ref(false)
 
 const motoOptions = computed(() => [
   { value: 'all', label: 'Все мотоциклы' },
@@ -292,7 +291,7 @@ watch(motorcycles, () => { void loadRecords() }, { immediate: true })
                   <p v-if="record.comment" class="record-comment">{{ record.comment }}</p>
                   <BaseButton
                     v-if="record.status !== 'completed' && record.works.some(work => work.status !== 'completed')"
-                    size="sm" variant="primary" :disabled="saving"
+                    size="sm" variant="primary"
                     @click="openCompletion(record)"
                   >Завершить обслуживание</BaseButton>
                 </div>
