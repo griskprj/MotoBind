@@ -7,7 +7,7 @@ const emit = defineEmits<{ close: []; completed: [] }>()
 const api = useApi()
 const toast = useToast()
 const saving = ref(false)
-const date = ref(new Date().toLocaleDateString('en-CA'))
+const date = ref(localDateString())
 const mileage = ref<number | null>(props.motorcycle.mileage ?? null)
 const costMode = ref<'total' | 'works'>('total')
 const totalCost = ref(props.record.works.filter(work => work.status !== 'completed').reduce((sum, work) => sum + (work.cost || 0), 0))
@@ -15,6 +15,11 @@ const workCosts = reactive<Record<number, number>>(
   Object.fromEntries(props.record.works.filter(work => work.status !== 'completed').map(work => [work.id, work.cost || 0])),
 )
 const pendingWorks = computed(() => props.record.works.filter(work => work.status !== 'completed'))
+
+function localDateString() {
+  const now = new Date()
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
+}
 const calculatedTotal = computed(() => costMode.value === 'total'
   ? Math.max(0, Number(totalCost.value) || 0)
   : pendingWorks.value.reduce((sum, work) => sum + Math.max(0, Number(workCosts[work.id]) || 0), 0))
@@ -51,7 +56,7 @@ async function submit() {
       await api.maintenanceV2.completeWork(props.record.id, work.id, {
         completed_date: date.value,
         completed_mileage: mileage.value == null ? null : Number(mileage.value),
-        cost: Number(costs[work.id]) || 0,
+        cost: Math.round(Number(costs[work.id]) || 0),
       })
       completedCount++
     }
