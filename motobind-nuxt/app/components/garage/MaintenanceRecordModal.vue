@@ -10,6 +10,7 @@ const emit = defineEmits<{ close: []; saved: [] }>()
 const api = useApi()
 const toast = useToast()
 const saving = ref(false)
+const deletingWorkId = ref<number | null>(null)
 const today = new Date().toISOString().slice(0, 10)
 type Mode = 'planned' | 'completed'
 type EditorWork = MaintenanceWorkInput & { title: string; schedule_mode: 'inherit' | 'custom'; repeat_enabled: boolean; repeat_interval_km: number | null; repeat_interval_days: number | null }
@@ -45,7 +46,46 @@ function hydrate() {
   })) : [emptyWork()]
 }
 function addWork() { form.works.push(emptyWork()) }
-function removeWork(index: number) { if (form.works.length > 1) form.works.splice(index, 1) }
+function removeWork(index: number) {
+  if (form.works.length > 1) form.works.splice(index, 1)
+}
+async function deleteWork(work: EditorWork, index: number) {
+  if (!props.record || !work.id) {
+    removeWork(index)
+    return
+  }
+
+  if (form.mode === 'planned') {
+    if (form.works.length <= 1) {
+      toast.error('В обслуживании должна остаться хотя бы одна работа. Для удаления всего ТО используйте удаление обслуживания.')
+      return
+    }
+    if (!window.confirm(`Удалить работу «${work.title}» из обслуживания?`)) return
+    removeWork(index)
+    return
+  }
+
+  const isLastWork = form.works.length === 1
+  const prompt = isLastWork
+    ? `Это последняя работа в обслуживании «${form.title}». Удаление работы также удалит всю запись ТО. Продолжить?`
+    : `Удалить выполненную работу «${work.title}» из истории? Связанная повторная работа также будет удалена.`
+  if (!window.confirm(prompt)) return
+
+  deletingWorkId.value = work.id
+  try {
+    const result = await api.maintenanceV2.deleteCompletedWork(props.record.id, work.id)
+    if (isLastWork || ('record_deleted' in result && result.record_deleted)) {
+      toast.success('Работа и запись обслуживания удалены')
+    } else {
+      toast.success('Работа удалена')
+    }
+    emit('saved')
+  } catch (error: any) {
+    toast.error(error?.data?.message || error?.message || 'Не удалось удалить работу')
+  } finally {
+    deletingWorkId.value = null
+  }
+}
 function nullableNumber(value: number | null | undefined) {
   if (value == null || (value as unknown) === '') return null
   const parsed = Number(value)
@@ -158,7 +198,7 @@ watch(() => [props.record, props.motorcycle.id], hydrate, { immediate: true })
           <label>Стоимость, ₽<input v-model.number="work.cost" type="number" min="0" /></label>
         </div>
         <label>Комментарий к работе<input v-model="work.note" maxlength="500" placeholder="Необязательно" /></label>
-        <button v-if="!record && form.works.length > 1" type="button" class="icon-action danger" title="Удалить работу" aria-label="Удалить работу" @click="removeWork(index)"><i class="fa-solid fa-trash"></i></button>
+        <button v-if="form.works.length > 1 || (record && form.mode === 'completed')" type="button" class="icon-action danger" :title="deletingWorkId === work.id ? 'Удаление…' : 'Удалить работу'" aria-label="Удалить работу" :disabled="saving || deletingWorkId !== null" @click="deleteWork(work, index)"><i class="fa-solid fa-trash"></i></button>
       </div>
       <label>Комментарий<textarea v-model="form.comment" rows="2" placeholder="Дополнительная информация" /></label>
       <footer class="dialog-actions"><BaseButton variant="secondary" type="button" @click="emit('close')">Отмена</BaseButton><BaseButton variant="primary" type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : record ? 'Сохранить изменения' : form.mode === 'planned' ? 'Запланировать' : 'Добавить в историю' }}</BaseButton></footer>
@@ -181,6 +221,7 @@ watch(() => [props.record, props.motorcycle.id], hydrate, { immediate: true })
 .text-action { border:0; background:none; color:var(--color-brand); cursor:pointer; font:inherit; font-size:.85rem; }
 .icon-action { display:inline-grid; place-items:center; width:2.15rem; height:2.15rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-text-secondary); cursor:pointer; }
 .icon-action.danger { color:var(--color-danger); }
+.icon-action:disabled { opacity:.5; cursor:not-allowed; }
 @media(max-width:560px) { .form-grid { grid-template-columns:1fr; } }
 .record-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:var(--radius-md);background:var(--color-surface-secondary)}
 .record-mode-switch button{display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:40px;padding:.55rem .75rem;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--color-text-secondary);font:inherit;font-size:var(--text-sm);cursor:pointer}
