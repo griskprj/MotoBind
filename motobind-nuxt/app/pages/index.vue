@@ -342,7 +342,7 @@ onBeforeUnmount(() => {
 .split-desc { color:var(--color-text-secondary); font-size:15px; line-height:1.8; }
 .split-right { width:100%; aspect-ratio:16/10; overflow:hidden; border:1px solid var(--color-border); border-radius:var(--radius-sm); }
 .split-button { margin-top:18px; }
-.landing-img { display:block; width:100%; height:100%; object-fit:cover; filter:saturate(.25) contrast(1.04); }
+.landing-img { display:block; width:100%; height:100%; object-fit:cover; }
 
 .steps-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
 .step-card { position:relative; padding:34px 28px; min-height:240px; text-align:left; background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-sm); }
