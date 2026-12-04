@@ -17,7 +17,7 @@ const records = ref<MaintenanceRecord[]>([])
 const recordsLoading = ref(false)
 const activeTab = ref<'planned' | 'history'>('planned')
 const searchQuery = ref('')
-const filterMotorcycleId = ref<number | 'all'>('all')
+const filterMotorcycleId = ref<string>('all')
 const sortAsc = ref(true)
 const editorMotorcycle = ref<Motorcycle | null>(null)
 const editingRecord = ref<MaintenanceRecord | null>(null)
@@ -25,17 +25,28 @@ const completionRecord = ref<MaintenanceRecord | null>(null)
 
 const motoOptions = computed(() => [
   { value: 'all', label: 'Все мотоциклы' },
-  ...(motorcycles.value || []).map(moto => ({ value: moto.id, label: moto.name })),
+  ...(motorcycles.value || []).map(moto => ({ value: String(moto.id), label: moto.name })),
 ])
 const motorcycleById = computed(() => new Map((motorcycles.value || []).map(moto => [moto.id, moto])))
 const visibleRecords = computed(() => {
-  const query = searchQuery.value.trim().toLocaleLowerCase('ru-RU')
+  const query = searchQuery.value.trim().toLocaleLowerCase('ru-RU').replace(/\\s+/g, ' ')
+  const selectedMotorcycleId = filterMotorcycleId.value === 'all'
+    ? null
+    : Number(filterMotorcycleId.value)
+
   return records.value.filter(record => {
-    if (filterMotorcycleId.value !== 'all' && record.motorcycle_id !== filterMotorcycleId.value) return false
+    if (selectedMotorcycleId !== null && record.motorcycle_id !== selectedMotorcycleId) return false
     if (!query) return true
-    return record.title.toLocaleLowerCase('ru-RU').includes(query)
-      || (record.comment || '').toLocaleLowerCase('ru-RU').includes(query)
-      || record.works.some(work => work.title.toLocaleLowerCase('ru-RU').includes(query))
+
+    const motorcycleName = motorcycleById.value.get(record.motorcycle_id)?.name || ''
+    const searchableText = [
+      record.title,
+      record.comment || '',
+      motorcycleName,
+      ...record.works.flatMap(work => [work.title, work.note || '', work.category || '', work.kind || '']),
+    ].join(' ').toLocaleLowerCase('ru-RU').replace(/\\s+/g, ' ')
+
+    return searchableText.includes(query)
   })
 })
 const plannedRecords = computed(() => visibleRecords.value
@@ -126,7 +137,7 @@ async function loadRecords() {
 function openCreate() {
   const moto = filterMotorcycleId.value === 'all'
     ? motorcycles.value?.[0]
-    : motorcycles.value?.find(item => item.id === filterMotorcycleId.value)
+    : motorcycles.value?.find(item => item.id === Number(filterMotorcycleId.value))
   if (!moto) return
   editorMotorcycle.value = moto
   editingRecord.value = null
