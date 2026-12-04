@@ -21,8 +21,7 @@ const filterMotorcycleId = ref<number | 'all'>('all')
 const sortAsc = ref(true)
 const editorMotorcycle = ref<Motorcycle | null>(null)
 const editingRecord = ref<MaintenanceRecord | null>(null)
-const completing = ref<{ record: MaintenanceRecord; work: MaintenanceRecordWork } | null>(null)
-const saving = ref(false)
+const completionRecord = ref<MaintenanceRecord | null>(null)
 
 const motoOptions = computed(() => [
   { value: 'all', label: 'Все мотоциклы' },
@@ -143,25 +142,15 @@ async function onSaved() {
   await loadRecords()
   await refresh()
 }
-async function completeWork(record: MaintenanceRecord, work: MaintenanceRecordWork) {
-  const moto = motorcycleById.value.get(record.motorcycle_id)
-  completing.value = { record, work }
-  saving.value = true
-  try {
-    await api.maintenanceV2.completeWork(record.id, work.id, {
-      completed_date: localDateString(),
-      completed_mileage: moto?.mileage ?? null,
-      cost: work.cost || 0,
-    })
-    toast.success('Работа отмечена выполненной')
-    completing.value = null
-    await loadRecords()
-    await refresh()
-  } catch (completeError: any) {
-    toast.error(completeError?.data?.message || completeError?.message || 'Не удалось завершить работу')
-  } finally {
-    saving.value = false
-  }
+function openCompletion(record: MaintenanceRecord) {
+  if (record.status === 'completed' || !record.works.some(work => work.status !== 'completed')) return
+  completionRecord.value = record
+}
+function closeCompletion() { completionRecord.value = null }
+async function onCompleted() {
+  closeCompletion()
+  await loadRecords()
+  await refresh()
 }
 async function cancelRecord(record: MaintenanceRecord) {
   if (!window.confirm(`Отменить обслуживание «${record.title}»?`)) return
@@ -205,6 +194,14 @@ watch(motorcycles, () => { void loadRecords() }, { immediate: true })
       :record="editingRecord"
       @close="closeEditor"
       @saved="onSaved"
+    />
+
+    <MaintenanceCompletionModal
+      v-if="completionRecord"
+      :record="completionRecord"
+      :motorcycle="motorcycleById.get(completionRecord.motorcycle_id)!"
+      @close="closeCompletion"
+      @completed="onCompleted"
     />
 
     <div v-if="pending || recordsLoading" class="loading">
@@ -288,11 +285,15 @@ watch(motorcycles, () => { void loadRecords() }, { immediate: true })
                         <small v-if="work.repeat_enabled" class="repeat-info">Повтор: {{ [work.repeat_interval_km ? 'каждые ' + formatMileage(work.repeat_interval_km) : '', work.repeat_interval_days ? 'каждые ' + work.repeat_interval_days + ' дн.' : ''].filter(Boolean).join(' · ') }}</small>
                       </div>
                       <strong class="work-cost">{{ formatCost(work.cost) }}</strong>
-                      <BaseButton v-if="work.status !== 'completed'" size="sm" variant="secondary" :disabled="saving" @click="completeWork(record, work)">Выполнить</BaseButton>
-                      <span v-else class="done-label"><i class="fa-solid fa-check"></i> Готово</span>
+                      <span v-if="work.status === 'completed'" class="done-label"><i class="fa-solid fa-check"></i> Готово</span>
                     </li>
                   </ul>
                   <p v-if="record.comment" class="record-comment">{{ record.comment }}</p>
+                  <BaseButton
+                    v-if="record.status !== 'completed' && record.works.some(work => work.status !== 'completed')"
+                    size="sm" variant="primary"
+                    @click="openCompletion(record)"
+                  >Завершить обслуживание</BaseButton>
                 </div>
                 <div class="record-actions">
                   <button class="action-btn" title="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
