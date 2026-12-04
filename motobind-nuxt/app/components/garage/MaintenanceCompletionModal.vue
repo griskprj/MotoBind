@@ -149,7 +149,7 @@ async function submit() {
 .cost-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:var(--radius-md);background:var(--color-surface-secondary)}
 .cost-switch button{padding:.6rem;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--color-text-secondary);font:inherit;font-size:.85rem;cursor:pointer}
 .cost-switch button.active{border-color:var(--color-border);background:var(--color-surface);color:var(--color-brand);font-weight:600}
-.total-input{max-width:220px}
+.total-input{max-width:280px}.field-hint{color:var(--color-text-secondary);font-size:.72rem;line-height:1.35}
 .works-details summary{display:flex;justify-content:space-between;cursor:pointer;color:var(--color-text);font-size:.88rem;font-weight:600}
 .works-details summary span{color:var(--color-text-secondary)}
 .work-cost-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.7rem 0;border-bottom:1px solid var(--color-border-light);font-size:.85rem}
