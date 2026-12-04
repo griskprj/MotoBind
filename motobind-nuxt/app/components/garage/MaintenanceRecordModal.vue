@@ -36,7 +36,7 @@ function hydrate() {
   form.completed_mileage = props.motorcycle.mileage ?? null
   form.comment = record?.comment || ''
   form.works = record ? record.works.map((work: MaintenanceRecordWork) => ({
-    id: work.id, title: work.title, kind: work.kind, category: work.category,
+    id: work.id, component_id: work.component_id, title: work.title, kind: work.kind, category: work.category,
     cost: work.cost, note: work.note || '', schedule_mode: work.schedule_mode,
     planned_date: work.schedule_mode === 'custom' ? work.planned_date : null,
     planned_mileage: work.schedule_mode === 'custom' ? work.planned_mileage : null,
@@ -122,7 +122,7 @@ watch(() => [props.record, props.motorcycle.id], hydrate, { immediate: true })
         <button type="button" :class="{ active: form.mode === 'completed' }" @click="form.mode = 'completed'"><i class="fa-solid fa-check"></i> В историю</button>
       </div>
       <label>Название обслуживания<input v-model="form.title" required maxlength="120" placeholder="Например, Плановое ТО" /></label>
-      <div v-if="form.mode === 'planned' || record" class="form-grid">
+      <div v-if="form.mode === 'planned'" class="form-grid">
         <label>Плановая дата<input v-model="form.planned_date" type="date" /></label>
         <label>Плановый пробег<input v-model.number="form.planned_mileage" type="number" min="0" placeholder="км" /></label>
       </div>
