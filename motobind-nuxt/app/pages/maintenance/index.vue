@@ -133,7 +133,7 @@ function openCreate() {
   editingRecord.value = null
 }
 function openEdit(record: MaintenanceRecord) {
-  if (record.status !== 'planned') return
+  if (record.status !== 'planned' && record.status !== 'completed') return
   editorMotorcycle.value = motorcycleById.value.get(record.motorcycle_id) || null
   editingRecord.value = record
 }
@@ -329,6 +329,7 @@ watch(motorcycles, () => { void loadRecords() }, { immediate: true })
                   <p v-if="record.source_record_id" class="repeat-info">Повторное обслуживание</p>
                 </div>
                 <div class="record-actions">
+                  <button class="action-btn" title="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
                   <button class="action-btn danger" title="Удалить" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
                 </div>
               </article>
