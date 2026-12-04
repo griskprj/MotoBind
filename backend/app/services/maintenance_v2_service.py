@@ -373,8 +373,81 @@ class MaintenanceV2Service:
     @classmethod
     def update(cls, user_id, record_id, payload):
         record = cls._get_record(user_id, record_id)
+        if record.status == MaintenanceRecordStatus.COMPLETED:
+            if "title" in payload:
+                title = (payload["title"] or "").strip()
+                if not title:
+                    raise ValidationError("Название обслуживания обязательно")
+                record.title = title
+            if "comment" in payload:
+                record.comment = payload["comment"]
+            if "works" in payload:
+                items = payload["works"] or []
+                existing = {work.id: work for work in record.works}
+                if not items or {item.get("id") for item in items} != set(existing):
+                    raise ValidationError("Для истории можно редактировать существующие работы без добавления и удаления")
+                affected_components = {work.component_id for work in record.works if work.component_id}
+                for item in items:
+                    work = existing[item["id"]]
+                    if work.status != MaintenanceWorkStatus.COMPLETED:
+                        raise ValidationError("В истории все работы должны быть выполнены")
+                    title = (item.get("title") or "").strip()
+                    if not title:
+                        raise ValidationError("У каждой работы должно быть название")
+                    kind = item.get("kind") or MaintenanceWorkKind.OTHER
+                    if kind not in MaintenanceWorkKind.ALL:
+                        raise ValidationError("Недопустимый тип работы")
+                    completed_date = cls._parse_date(item.get("completed_date"), "выполнения")
+                    if completed_date is None:
+                        raise ValidationError("Укажите фактическую дату выполнения каждой работы")
+                    completed_mileage = item.get("completed_mileage")
+                    cls._validate_mileage(completed_mileage, "Фактический пробег")
+                    component = cls._resolve_component(record.motorcycle_id, item.get("component_id"))
+                    work.title = title
+                    work.kind = kind
+                    work.component_id = component.id if component else None
+                    work.completed_date = completed_date
+                    work.completed_mileage = completed_mileage
+                    work.cost = item.get("cost", 0) or 0
+                    work.note = item.get("note")
+                    work.updated_at = datetime.now(timezone.utc)
+                    affected_components.update(value for value in (work.component_id,) if value)
+                    for generated in work.generated_works:
+                        successor = generated.record
+                        generated.title = work.title
+                        generated.component_id = work.component_id
+                        generated.kind = work.kind
+                        generated.planned_date = (
+                            completed_date + timedelta(days=work.repeat_interval_days)
+                            if work.repeat_enabled and work.repeat_interval_days else None
+                        )
+                        generated.planned_mileage = (
+                            completed_mileage + work.repeat_interval_km
+                            if work.repeat_enabled and work.repeat_interval_km and completed_mileage is not None else None
+                        )
+                        if successor:
+                            successor.planned_date = min(
+                                (item.planned_date for item in successor.works if item.planned_date is not None),
+                                default=None,
+                            )
+                            successor.planned_mileage = min(
+                                (item.planned_mileage for item in successor.works if item.planned_mileage is not None),
+                                default=None,
+                            )
+                            successor.updated_at = datetime.now(timezone.utc)
+                record.completed_date = max((work.completed_date for work in record.works if work.completed_date), default=None)
+                mileages = [work.completed_mileage for work in record.works]
+                record.completed_mileage = max(mileages) if mileages and all(value is not None for value in mileages) else None
+                record.total_cost = sum(work.cost or 0 for work in record.works)
+                cls._recalculate_components(affected_components)
+                moto = cls._get_motorcycle(user_id, record.motorcycle_id)
+                if record.completed_mileage is not None and record.completed_mileage > (moto.mileage or 0):
+                    MotorcycleService.set_mileage(moto, record.completed_mileage)
+            record.updated_at = datetime.now(timezone.utc)
+            db.session.commit()
+            return record
         if record.status != MaintenanceRecordStatus.PLANNED:
-            raise ValidationError("Можно редактировать только запланированное обслуживание")
+            raise ValidationError("Можно редактировать только запланированное или выполненное обслуживание")
 
         if "title" in payload:
             title = (payload["title"] or "").strip()

@@ -14,7 +14,7 @@ const today = new Date().toISOString().slice(0, 10)
 type Mode = 'planned' | 'completed'
 type EditorWork = MaintenanceWorkInput & { title: string; schedule_mode: 'inherit' | 'custom'; repeat_enabled: boolean; repeat_interval_km: number | null; repeat_interval_days: number | null }
 const form = reactive({
-  mode: (props.record ? 'planned' : 'planned') as Mode,
+  mode: (props.record?.status === 'completed' ? 'completed' : 'planned') as Mode,
   title: '',
   planned_date: '',
   planned_mileage: null as number | null,
@@ -28,7 +28,7 @@ function emptyWork(): EditorWork {
 }
 function hydrate() {
   const record = props.record
-  form.mode = 'planned'
+  form.mode = record?.status === 'completed' ? 'completed' : 'planned'
   form.title = record?.title || ''
   form.planned_date = record?.planned_date || ''
   form.planned_mileage = record?.planned_mileage ?? null
@@ -36,10 +36,11 @@ function hydrate() {
   form.completed_mileage = props.motorcycle.mileage ?? null
   form.comment = record?.comment || ''
   form.works = record ? record.works.map((work: MaintenanceRecordWork) => ({
-    id: work.id, title: work.title, kind: work.kind, category: work.category,
+    id: work.id, component_id: work.component_id, title: work.title, kind: work.kind, category: work.category,
     cost: work.cost, note: work.note || '', schedule_mode: work.schedule_mode,
     planned_date: work.schedule_mode === 'custom' ? work.planned_date : null,
     planned_mileage: work.schedule_mode === 'custom' ? work.planned_mileage : null,
+    completed_date: work.completed_date || today, completed_mileage: work.completed_mileage,
     repeat_enabled: work.repeat_enabled, repeat_interval_km: work.repeat_interval_km, repeat_interval_days: work.repeat_interval_days,
   })) : [emptyWork()]
 }
@@ -58,6 +59,8 @@ function worksPayload() {
     cost: Number(work.cost || 0),
     repeat_interval_km: work.repeat_enabled ? nullableNumber(work.repeat_interval_km) : null,
     repeat_interval_days: work.repeat_enabled ? nullableNumber(work.repeat_interval_days) : null,
+    completed_date: form.mode === 'completed' ? work.completed_date : undefined,
+    completed_mileage: form.mode === 'completed' ? nullableNumber(work.completed_mileage) : undefined,
   }))
 }
 async function submit() {
@@ -74,10 +77,17 @@ async function submit() {
   saving.value = true
   try {
     if (props.record) {
-      await api.maintenanceV2.update(props.record.id, {
-        title: form.title.trim(), planned_date: form.planned_date || null,
-        planned_mileage: nullableNumber(form.planned_mileage), comment: form.comment || null, works: worksPayload(),
-      })
+      const payload = {
+        title: form.title.trim(), comment: form.comment || null,
+        ...(form.mode === 'completed' ? {
+          works: worksPayload().map(({ planned_date, planned_mileage, schedule_mode, ...work }) => work),
+        } : {
+          planned_date: form.planned_date || null,
+          planned_mileage: nullableNumber(form.planned_mileage),
+          works: worksPayload(),
+        }),
+      }
+      await api.maintenanceV2.update(props.record.id, payload)
     } else {
       const payload: MaintenanceRecordCreate = {
         motorcycle_id: props.motorcycle.id, title: form.title.trim(), status: form.mode,
@@ -104,7 +114,7 @@ watch(() => [props.record, props.motorcycle.id], hydrate, { immediate: true })
   <div class="modal-backdrop" @click.self="emit('close')">
     <form class="dialog" @submit.prevent="submit">
       <header class="dialog-head">
-        <h3>{{ record ? 'Редактировать обслуживание' : form.mode === 'planned' ? 'Новое обслуживание' : 'Добавить выполненное обслуживание' }}</h3>
+        <h3>{{ record ? (form.mode === 'completed' ? 'Редактировать историю обслуживания' : 'Редактировать план обслуживания') : form.mode === 'planned' ? 'Новое обслуживание' : 'Добавить выполненное обслуживание' }}</h3>
         <button type="button" class="icon-close" @click="emit('close')">×</button>
       </header>
       <div v-if="!record" class="record-mode-switch" role="group" aria-label="Режим добавления обслуживания">
@@ -112,7 +122,7 @@ watch(() => [props.record, props.motorcycle.id], hydrate, { immediate: true })
         <button type="button" :class="{ active: form.mode === 'completed' }" @click="form.mode = 'completed'"><i class="fa-solid fa-check"></i> В историю</button>
       </div>
       <label>Название обслуживания<input v-model="form.title" required maxlength="120" placeholder="Например, Плановое ТО" /></label>
-      <div v-if="form.mode === 'planned' || record" class="form-grid">
+      <div v-if="form.mode === 'planned'" class="form-grid">
         <label>Плановая дата<input v-model="form.planned_date" type="date" /></label>
         <label>Плановый пробег<input v-model.number="form.planned_mileage" type="number" min="0" placeholder="км" /></label>
       </div>
@@ -120,12 +130,18 @@ watch(() => [props.record, props.motorcycle.id], hydrate, { immediate: true })
         <label>Дата выполнения<input v-model="form.completed_date" type="date" required /></label>
         <label>Фактический пробег<input v-model.number="form.completed_mileage" type="number" min="0" placeholder="км" /></label>
       </div>
-      <div class="works-head"><h4>{{ form.mode === 'completed' ? 'Выполненные работы' : 'Работы' }}</h4><button type="button" class="text-action" @click="addWork">+ Добавить работу</button></div>
+      <div class="works-head"><h4>{{ form.mode === 'completed' ? 'Выполненные работы' : 'Работы' }}</h4><button v-if="!record" type="button" class="text-action" @click="addWork">+ Добавить работу</button></div>
       <div v-for="(work, index) in form.works" :key="index" class="work-editor">
         <div class="form-grid">
           <label>Название работы<input v-model="work.title" required placeholder="Например, Замена масла" /></label>
         </div>
-        <template v-if="form.mode === 'planned' || record">
+        <template v-if="form.mode === 'completed' && record">
+          <div class="form-grid">
+            <label>Дата выполнения<input v-model="work.completed_date" type="date" required /></label>
+            <label>Фактический пробег, км<input v-model.number="work.completed_mileage" type="number" min="0" placeholder="Необязательно" /></label>
+          </div>
+        </template>
+        <template v-else-if="form.mode === 'planned' || record">
           <label class="schedule-toggle"><input v-model="work.schedule_mode" type="checkbox" true-value="custom" false-value="inherit" /> Индивидуальный срок для этой работы</label>
           <div v-if="work.schedule_mode === 'custom'" class="form-grid">
             <label>Срок по дате<input v-model="work.planned_date" type="date" /></label>
@@ -142,7 +158,7 @@ watch(() => [props.record, props.motorcycle.id], hydrate, { immediate: true })
           <label>Стоимость, ₽<input v-model.number="work.cost" type="number" min="0" /></label>
         </div>
         <label>Комментарий к работе<input v-model="work.note" maxlength="500" placeholder="Необязательно" /></label>
-        <button v-if="form.works.length > 1" type="button" class="icon-action danger" title="Удалить работу" aria-label="Удалить работу" @click="removeWork(index)"><i class="fa-solid fa-trash"></i></button>
+        <button v-if="!record && form.works.length > 1" type="button" class="icon-action danger" title="Удалить работу" aria-label="Удалить работу" @click="removeWork(index)"><i class="fa-solid fa-trash"></i></button>
       </div>
       <label>Комментарий<textarea v-model="form.comment" rows="2" placeholder="Дополнительная информация" /></label>
       <footer class="dialog-actions"><BaseButton variant="secondary" type="button" @click="emit('close')">Отмена</BaseButton><BaseButton variant="primary" type="submit" :disabled="saving">{{ saving ? 'Сохранение…' : record ? 'Сохранить изменения' : form.mode === 'planned' ? 'Запланировать' : 'Добавить в историю' }}</BaseButton></footer>
