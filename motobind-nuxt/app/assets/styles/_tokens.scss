@@ -5,6 +5,61 @@
 :root {
   color-scheme: dark;
 
+  // Shared scale — available in every theme
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-8: 48px;
+  --space-10: 64px;
+  --space-12: 96px;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Courier New', monospace;
+  --font-display: var(--font-sans);
+
+  --text-xs: .75rem;
+  --text-sm: .875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 2rem;
+  --text-4xl: 2.5rem;
+
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --fw-black: 900;
+  --leading-tight: 1.2;
+  --leading-base: 1.5;
+  --leading-relaxed: 1.6;
+  --tracking-tight: -.045em;
+  --tracking-wide: .16em;
+
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --radius-full: 9999px;
+
+  --transition-fast: 150ms ease;
+  --transition-base: 250ms ease;
+  --transition-slow: 400ms ease;
+
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-overlay: 1000;
+  --z-modal: 1100;
+  --z-popover: 1200;
+  --z-toast: 1300;
+
+  --shadow-focus: 0 0 0 3px var(--color-focus);
+
+
   // Backgrounds
   --color-bg: #09090B;
   --color-bg-secondary: #101013;
@@ -28,8 +83,8 @@
   --color-text-tertiary: #85818A;
   --color-text-disabled: #4E5966;
 
-  --color-text-inverse: #161A20;
-  --color-text-inverse-secondary: #66707D;
+  --color-text-inverse: #FFFFFF;
+  --color-text-inverse-secondary: #D0CDD3;
 
   // Borders
   --color-border: #303035;
@@ -66,7 +121,7 @@
   --color-info-strong: #82B7F5;
 
   // Focus
-  --color-focus: rgb(139 124 255 / 40%);
+  --color-focus: rgb(139 53 255 / 45%);
 
   // Shadows
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 20%);
