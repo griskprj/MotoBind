@@ -1,8 +1,140 @@
 // ============================================================
-// Design tokens — CSS-переменные
+// MotoBind Editorial Design System — semantic CSS tokens
 // ============================================================
 
 :root {
+  color-scheme: dark;
+
+  // Backgrounds
+  --color-bg: #09090B;
+  --color-bg-secondary: #101013;
+
+  --color-surface: #141417;
+  --color-surface-secondary: #19191D;
+  --color-surface-hover: #222226;
+  --color-surface-active: #2A2A30;
+
+  // Sidebar / Header
+  --color-sidebar: #080809;
+  --color-sidebar-secondary: #101013;
+  --color-sidebar-hover: #1A1A1F;
+  --color-sidebar-active: #242429;
+
+  --color-header: #09090B;
+
+  // Text
+  --color-text: #F4F3F1;
+  --color-text-secondary: #A4A1A8;
+  --color-text-tertiary: #85818A;
+  --color-text-disabled: #4E5966;
+
+  --color-text-inverse: #161A20;
+  --color-text-inverse-secondary: #66707D;
+
+  // Borders
+  --color-border: #303035;
+  --color-border-light: #242428;
+  --color-border-dark: #414149;
+
+  // Brand
+  --color-brand: #8B35FF;
+  --color-brand-hover: #A45FFF;
+  --color-brand-active: #7024D6;
+  --color-brand-soft: #241735;
+  --color-brand-soft-hover: #302044;
+
+  --color-primary: var(--color-brand);
+  --color-primary-hover: var(--color-brand-hover);
+  --color-primary-active: var(--color-brand-active);
+  --color-primary-light: var(--color-brand-soft);
+
+  // Status
+  --color-success: #35C98A;
+  --color-success-soft: #18382D;
+  --color-success-strong: #4ADE9C;
+
+  --color-warning: #F2A93B;
+  --color-warning-soft: #3A2C18;
+  --color-warning-strong: #FFC15C;
+
+  --color-danger: #F06A6A;
+  --color-danger-soft: #3D2023;
+  --color-danger-strong: #FF8585;
+
+  --color-info: #62A4F2;
+  --color-info-soft: #1C2E45;
+  --color-info-strong: #82B7F5;
+
+  // Focus
+  --color-focus: rgb(139 124 255 / 40%);
+
+  // Shadows
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 20%);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 25%);
+  --shadow-lg: 0 10px 30px rgb(0 0 0 / 35%);
+  --shadow-modal: 0 8px 24px rgb(0 0 0 / 50%);
+
+  // Bridge (legacy)
+  --bg-primary: var(--color-bg);
+  --bg-secondary: var(--color-bg-secondary);
+  --bg-card: var(--color-surface);
+  --bg-card-hover: var(--color-surface-hover);
+  --bg-input: var(--color-surface-secondary);
+  --bg-dropdown: var(--color-surface-secondary);
+
+  --text-primary: var(--color-text);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-tertiary);
+  --text-inverse: var(--color-text-inverse);
+
+  --border-color: var(--color-border);
+  --border-light: var(--color-border-light);
+  --border-input: var(--color-border);
+
+  --accent: var(--color-brand);
+  --accent-hover: var(--color-brand-hover);
+  --accent-light: var(--color-brand-soft);
+  --accent-trans: color-mix(in srgb, var(--color-brand) 20%, transparent);
+  --accent-text: var(--color-brand);
+
+  --danger: var(--color-danger);
+  --danger-hover: var(--color-danger-strong);
+  --danger-trans: color-mix(in srgb, var(--color-danger) 20%, transparent);
+  --danger-text: var(--color-danger);
+
+  --success: var(--color-success);
+  --success-hover: var(--color-success-strong);
+  --success-trans: color-mix(in srgb, var(--color-success) 20%, transparent);
+  --success-text: var(--color-success);
+
+  --warning: var(--color-warning);
+  --warning-hover: var(--color-warning-strong);
+  --warning-trans: color-mix(in srgb, var(--color-warning) 20%, transparent);
+  --warning-text: var(--color-warning);
+
+  --info: var(--color-info);
+  --info-hover: var(--color-info-strong);
+  --info-trans: color-mix(in srgb, var(--color-info) 20%, transparent);
+  --info-text: var(--color-info);
+}
+
+[data-theme='light'] {
+  // Editorial palette — light alternative
+  --color-editorial-black: #151419;
+  --color-editorial-ink: #F7F6F8;
+  --color-editorial-panel: #FFFFFF;
+  --color-editorial-paper: #17151A;
+  --color-editorial-muted: #6D6873;
+  --color-editorial-line: rgb(20 18 24 / 14%);
+  --color-editorial-purple: #6D35D8;
+  --color-overlay: rgb(0 0 0 / 55%);
+  --color-scrim: rgb(0 0 0 / 32%);
+  --color-selection: rgb(109 53 216 / 18%);
+  --font-display: var(--font-sans);
+  --fw-black: 900;
+  --tracking-tight: -0.045em;
+  --tracking-wide: 0.16em;
+
   color-scheme: light;
 
   // ==========================================================
@@ -156,6 +288,88 @@
   --z-popover: 1200;
   --z-toast: 1300;
 
+  // Shared scale
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-8: 48px;
+  --space-10: 64px;
+  --space-12: 96px;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Courier New', monospace;
+  --font-display: var(--font-sans);
+
+  --text-xs: .75rem;
+  --text-sm: .875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 2rem;
+  --text-4xl: 2.5rem;
+
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --fw-black: 900;
+  --leading-tight: 1.2;
+  --leading-base: 1.5;
+  --leading-relaxed: 1.6;
+  --tracking-tight: -.045em;
+  --tracking-wide: .16em;
+
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --radius-full: 9999px;
+
+  --transition-fast: 150ms ease;
+  --transition-base: 250ms ease;
+  --transition-slow: 400ms ease;
+
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-overlay: 1000;
+  --z-modal: 1100;
+  --z-popover: 1200;
+  --z-toast: 1300;
+
+  // Editorial palette
+  --color-editorial-black: #080809;
+  --color-editorial-ink: #0D0D10;
+  --color-editorial-panel: #131316;
+  --color-editorial-paper: #F4F3F1;
+  --color-editorial-muted: #9B989F;
+  --color-editorial-line: rgb(255 255 255 / 13%);
+  --color-editorial-purple: #8B35FF;
+
+  // Semantic aliases for surfaces and interaction
+  --color-overlay: rgb(0 0 0 / 72%);
+  --color-scrim: rgb(0 0 0 / 48%);
+  --color-selection: rgb(139 53 255 / 28%);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 24%);
+  --shadow-md: 0 6px 18px rgb(0 0 0 / 30%);
+  --shadow-lg: 0 16px 42px rgb(0 0 0 / 38%);
+  --shadow-modal: 0 18px 56px rgb(0 0 0 / 58%);
+
+  // Editorial geometry
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+
+  // Type scale and weights
+  --font-display: var(--font-sans);
+  --fw-black: 900;
+  --tracking-tight: -0.045em;
+  --tracking-wide: 0.16em;
+
   // ==========================================================
   // Bridge (LEGACY — использовать только в старом коде)
   // ==========================================================
@@ -208,122 +422,6 @@
 // Включается через [data-theme="dark"] на <html>.
 // CSS-переменные переопределяются на том же уровне.
 // ============================================================
-
-[data-theme='dark'] {
-  color-scheme: dark;
-
-  // Backgrounds
-  --color-bg: #0D1117;
-  --color-bg-secondary: #111820;
-
-  --color-surface: #151B23;
-  --color-surface-secondary: #1A212A;
-  --color-surface-hover: #202832;
-  --color-surface-active: #26313D;
-
-  // Sidebar / Header
-  --color-sidebar: #090E14;
-  --color-sidebar-secondary: #0F161F;
-  --color-sidebar-hover: #16212C;
-  --color-sidebar-active: #1D2B39;
-
-  --color-header: #0B1118;
-
-  // Text
-  --color-text: #F1F3F5;
-  --color-text-secondary: #9AA5B1;
-  --color-text-tertiary: #6F7A87;
-  --color-text-disabled: #4E5966;
-
-  --color-text-inverse: #161A20;
-  --color-text-inverse-secondary: #66707D;
-
-  // Borders
-  --color-border: #2A333F;
-  --color-border-light: #222B35;
-  --color-border-dark: #394452;
-
-  // Brand
-  --color-brand: #8B7CFF;
-  --color-brand-hover: #9A8DFF;
-  --color-brand-active: #7869EA;
-  --color-brand-soft: #27223F;
-  --color-brand-soft-hover: #2F2A4D;
-
-  --color-primary: var(--color-brand);
-  --color-primary-hover: var(--color-brand-hover);
-  --color-primary-active: var(--color-brand-active);
-  --color-primary-light: var(--color-brand-soft);
-
-  // Status
-  --color-success: #35C98A;
-  --color-success-soft: #18382D;
-  --color-success-strong: #4ADE9C;
-
-  --color-warning: #F2A93B;
-  --color-warning-soft: #3A2C18;
-  --color-warning-strong: #FFC15C;
-
-  --color-danger: #F06A6A;
-  --color-danger-soft: #3D2023;
-  --color-danger-strong: #FF8585;
-
-  --color-info: #62A4F2;
-  --color-info-soft: #1C2E45;
-  --color-info-strong: #82B7F5;
-
-  // Focus
-  --color-focus: rgb(139 124 255 / 40%);
-
-  // Shadows
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 20%);
-  --shadow-md: 0 4px 12px rgb(0 0 0 / 25%);
-  --shadow-lg: 0 10px 30px rgb(0 0 0 / 35%);
-  --shadow-modal: 0 8px 24px rgb(0 0 0 / 50%);
-
-  // Bridge (legacy)
-  --bg-primary: var(--color-bg);
-  --bg-secondary: var(--color-bg-secondary);
-  --bg-card: var(--color-surface);
-  --bg-card-hover: var(--color-surface-hover);
-  --bg-input: var(--color-surface-secondary);
-  --bg-dropdown: var(--color-surface-secondary);
-
-  --text-primary: var(--color-text);
-  --text-secondary: var(--color-text-secondary);
-  --text-muted: var(--color-text-tertiary);
-  --text-inverse: var(--color-text-inverse);
-
-  --border-color: var(--color-border);
-  --border-light: var(--color-border-light);
-  --border-input: var(--color-border);
-
-  --accent: var(--color-brand);
-  --accent-hover: var(--color-brand-hover);
-  --accent-light: var(--color-brand-soft);
-  --accent-trans: color-mix(in srgb, var(--color-brand) 20%, transparent);
-  --accent-text: var(--color-brand);
-
-  --danger: var(--color-danger);
-  --danger-hover: var(--color-danger-strong);
-  --danger-trans: color-mix(in srgb, var(--color-danger) 20%, transparent);
-  --danger-text: var(--color-danger);
-
-  --success: var(--color-success);
-  --success-hover: var(--color-success-strong);
-  --success-trans: color-mix(in srgb, var(--color-success) 20%, transparent);
-  --success-text: var(--color-success);
-
-  --warning: var(--color-warning);
-  --warning-hover: var(--color-warning-strong);
-  --warning-trans: color-mix(in srgb, var(--color-warning) 20%, transparent);
-  --warning-text: var(--color-warning);
-
-  --info: var(--color-info);
-  --info-hover: var(--color-info-strong);
-  --info-trans: color-mix(in srgb, var(--color-info) 20%, transparent);
-  --info-text: var(--color-info);
-}
 
 // ============================================================
 // System preferences
