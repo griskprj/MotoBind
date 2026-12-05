@@ -8,7 +8,7 @@ const toast = useToast()
 const form = reactive({
   title: '',
   slug: '',
-  category: 'Вождение',
+  category: 'riding',
   level: 'beginner',
   price: 0,
   short_description: '',
@@ -50,14 +50,18 @@ async function onFileChange(e: Event) {
 async function onSubmit() {
   try {
     if (props.initialData) {
-      await api.admin.adminUpdateCourse(props.initialData.id, form)
+      await api.admin.adminUpdateCourse(props.initialData.id, { ...form, price: Number(form.price) || 0 })
     } else {
-      await api.admin.adminCreateCourse(form)
+      await api.admin.adminCreateCourse({ ...form, price: Number(form.price) || 0 })
     }
     toast.success('Курс сохранён')
     emit('success')
-  } catch (e) {
-    toast.error('Ошибка сохранения')
+  } catch (e: any) {
+    console.error('Ошибка сохранения курса:', e)
+    const details = e?.fieldErrors && Object.entries(e.fieldErrors)
+      .map(([field, message]) => `${field}: ${message}`)
+      .join('; ')
+    toast.error(details ? `${e.message}: ${details}` : (e?.message || 'Не удалось сохранить курс'))
   }
 }
 </script>
@@ -72,7 +76,7 @@ async function onSubmit() {
         v-model="form.category"
         label="Категория"
         :options="[
-          { value: 'driving', label: 'Вождение' },
+          { value: 'riding', label: 'Вождение' },
           { value: 'repair', label: 'Ремонт' },
           { value: 'gear', label: 'Экипировка' },
           { value: 'first_aid', label: 'Первая помощь' },
