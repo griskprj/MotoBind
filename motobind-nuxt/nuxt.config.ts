@@ -100,7 +100,10 @@ export default defineNuxtConfig({
     srcDir: 'service-worker',
     filename: 'sw.js',
     injectManifest: {
-      globPatterns: ['**/*.{js,css,html,png,svg,ico,webp,woff2}'],
+      // Keep the precache limited to offline UI and app icons. Nuxt emits
+      // content-hashed chunks; precaching every chunk can leave an installed
+      // PWA serving an older client bundle after a deployment.
+      globPatterns: ['offline.html', 'icons/**/*.{png,svg,ico,webp}'],
     },
     devOptions: {
       enabled: false
