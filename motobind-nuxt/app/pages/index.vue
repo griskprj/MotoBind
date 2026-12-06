@@ -11,18 +11,32 @@ const observer = ref<IntersectionObserver | null>(null)
 const animatedElements = ref<HTMLElement[]>([])
 
 onMounted(() => {
-  observer.value = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('is-visible')
-        observer.value?.unobserve(entry.target)
-      }
-    })
-  }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' })
+  const elements = document.querySelectorAll<HTMLElement>('.reveal')
 
-  document.querySelectorAll('.reveal').forEach((el) => {
-    observer.value?.observe(el)
-  })
+  // Content must remain visible if the observer API is unavailable or fails.
+  if (typeof window.IntersectionObserver === 'undefined') {
+    elements.forEach((el) => el.classList.add('is-visible'))
+    return
+  }
+
+  try {
+    observer.value = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible')
+          observer.value?.unobserve(entry.target)
+        }
+      })
+    }, { threshold: 0, rootMargin: '0px 0px 0px 0px' })
+
+    // Enable the hidden-before-reveal animation only after observer setup succeeds.
+    document.documentElement.classList.add('has-reveal-observer')
+    elements.forEach((el) => observer.value?.observe(el))
+  } catch (error) {
+    document.documentElement.classList.remove('has-reveal-observer')
+    elements.forEach((el) => el.classList.add('is-visible'))
+    console.error('[MotoBind] Landing reveal observer failed:', error)
+  }
 })
 
 onBeforeUnmount(() => {
@@ -386,8 +400,9 @@ onBeforeUnmount(() => {
 .footer-links a:hover { color:var(--color-text); }
 .footer-bottom { padding-top:20px; border-top:1px solid var(--color-border); color:var(--color-text-tertiary); text-align:left; font-size:10px; }
 
-.reveal { opacity:0; transform:translateY(18px); transition:opacity .55s ease,transform .55s ease; }
-.reveal.is-visible { opacity:1; transform:translateY(0); }
+.reveal { opacity:1; transform:none; }
+.has-reveal-observer .reveal { opacity:0; transform:translateY(18px); transition:opacity .55s ease,transform .55s ease; }
+.has-reveal-observer .reveal.is-visible { opacity:1; transform:translateY(0); }
 
 @media(max-width:900px) {
   .hero-content { width:min(760px,85%); }
@@ -433,5 +448,5 @@ onBeforeUnmount(() => {
   .footer-content { flex-direction:column; }
   .footer-links { gap:14px; }
 }
-@media(prefers-reduced-motion:reduce) { .reveal { opacity:1; transform:none; transition:none; } }
+@media(prefers-reduced-motion:reduce) { .reveal,.has-reveal-observer .reveal { opacity:1; transform:none; transition:none; } }
 </style>
