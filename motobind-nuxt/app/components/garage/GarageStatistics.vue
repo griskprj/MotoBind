@@ -60,15 +60,11 @@ const formatNumber = (val: number) => {
   return new Intl.NumberFormat('ru-RU').format(val)
 }
 
-const formatDate = (iso?: string | null) => {
-  if (!iso) return ''
-  return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
-}
 
 const nearestText = computed(() => {
   const data = nearestMaintenance.value
   if (!data) return '—'
-  const { remaining, isOverdue, maintenance } = data
+  const { remaining, isOverdue } = data
   if (isOverdue) {
     return `просрочено на ${formatNumber(Math.abs(remaining))} км`
   }
@@ -131,10 +127,6 @@ const nearestText = computed(() => {
   gap: var(--space-4);
   margin-bottom: var(--space-4);
   transition: opacity var(--transition-fast);
-}
-
-.cards-grid--loading {
-  opacity: 0.5;
 }
 
 .card {
