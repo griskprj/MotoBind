@@ -11,7 +11,17 @@ const currentMileage = computed(() => props.motorcycle.mileage || 0)
 const activeRecords = computed(() => records.value.filter(record => record.status !== 'cancelled'))
 const plannedRecords = computed(() => activeRecords.value.filter(record => record.status !== 'completed'))
 const completedRecords = computed(() => activeRecords.value.filter(record => record.status === 'completed').sort((a,b) => (b.completed_date || '').localeCompare(a.completed_date || '')))
-const today = computed(() => { const d = new Date(); d.setHours(0,0,0,0); return d })
+// Snapshot the server's calendar date into Nuxt payload so the first
+// client render uses exactly the same day as SSR.
+const todayKey = useState('garage-overview:today', () => {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+})
+const today = computed(() => Date.parse(`${todayKey.value}T00:00:00Z`))
+const currentYear = computed(() => todayKey.value.slice(0, 4))
 function effectiveDue(record: MaintenanceRecord, work: MaintenanceRecord['works'][number]) {
   return {
     date: work.schedule_mode === 'custom' && work.planned_date ? work.planned_date : record.planned_date,
@@ -19,20 +29,30 @@ function effectiveDue(record: MaintenanceRecord, work: MaintenanceRecord['works'
   }
 }
 const plannedWorkItems = computed(() => plannedRecords.value.flatMap(record => record.works.filter(work => work.status !== 'completed').map(work => ({ record, work, due: effectiveDue(record, work) }))))
-const overdueCount = computed(() => plannedWorkItems.value.filter(({due}) => (due.date && new Date(due.date + 'T00:00:00') <= today.value) || (due.mileage != null && due.mileage < currentMileage.value)).length)
+const overdueCount = computed(() => plannedWorkItems.value.filter(({due}) => (due.date && Date.parse(due.date + 'T00:00:00Z') <= today.value) || (due.mileage != null && due.mileage < currentMileage.value)).length)
 const upcomingCount = computed(() => plannedWorkItems.value.filter(({due}) => {
-  const days = due.date ? Math.ceil((new Date(due.date + 'T00:00:00').getTime() - today.value.getTime()) / 86400000) : null
+  const days = due.date ? Math.ceil((Date.parse(due.date + 'T00:00:00Z') - today.value) / 86400000) : null
   const km = due.mileage != null ? due.mileage - currentMileage.value : null
   return (days != null && days > 0 && days <= 14) || (km != null && km > 0 && km <= 500)
 }).length)
-const yearSpend = computed(() => completedRecords.value.filter(record => (record.completed_date || '').startsWith(String(new Date().getFullYear()))).reduce((sum, record) => sum + (record.total_cost || 0), 0))
-const nextMaintenance = computed(() => plannedWorkItems.value.map(item => ({...item, dateTime: item.due.date ? new Date(item.due.date + 'T00:00:00').getTime() : Number.MAX_SAFE_INTEGER, mileageLeft: item.due.mileage != null ? item.due.mileage - currentMileage.value : Number.MAX_SAFE_INTEGER})).sort((a,b) => a.dateTime - b.dateTime || a.mileageLeft - b.mileageLeft)[0] || null)
+const yearSpend = computed(() => completedRecords.value.filter(record => (record.completed_date || '').startsWith(currentYear.value)).reduce((sum, record) => sum + (record.total_cost || 0), 0))
+const nextMaintenance = computed(() => plannedWorkItems.value.map(item => ({...item, dateTime: item.due.date ? Date.parse(item.due.date + 'T00:00:00Z') : Number.MAX_SAFE_INTEGER, mileageLeft: item.due.mileage != null ? item.due.mileage - currentMileage.value : Number.MAX_SAFE_INTEGER})).sort((a,b) => a.dateTime - b.dateTime || a.mileageLeft - b.mileageLeft)[0] || null)
 const formatNumber = (value: number) => new Intl.NumberFormat('ru-RU').format(value)
-const formatDate = (value?: string | null) => value ? new Date(value + 'T00:00:00').toLocaleDateString('ru-RU') : '—'
+const formatDate = (value?: string | null) => {
+  if (!value) return '—'
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number)
+  if (!year || !month || !day) return '—'
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)))
+}
 const nextMaintenanceText = computed(() => {
   const item = nextMaintenance.value
   if (!item) return 'Нет планов'
-  if (item.due.date && new Date(item.due.date + 'T00:00:00') <= today.value) return 'Срок прошёл'
+  if (item.due.date && Date.parse(item.due.date + 'T00:00:00Z') <= today.value) return 'Срок прошёл'
   if (item.due.mileage != null && item.mileageLeft < 0) return `Просрочено на ${formatNumber(Math.abs(item.mileageLeft))} км`
   if (item.due.date) return formatDate(item.due.date)
   if (item.due.mileage != null) return `Через ${formatNumber(Math.max(0,item.mileageLeft))} км`

@@ -89,7 +89,15 @@ const lastMaintenance = computed(() => {
 const formatNumber = (val: number) => new Intl.NumberFormat('ru-RU').format(val)
 const formatDate = (iso?: string | null) => {
   if (!iso) return ''
-  return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
+  const datePart = iso.slice(0, 10)
+  const [year, month, day] = datePart.split('-').map(Number)
+  if (!year || !month || !day) return '—'
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)))
 }
 
 const nextMaintenanceText = computed(() => {
