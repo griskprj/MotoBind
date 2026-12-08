@@ -143,7 +143,7 @@ onMounted(async () => {
 
     <div v-else class="garage-body-wrapper">
       <!-- Статистика гаража -->
-      <GarageStatistics/>
+      <GarageStatistics :motorcycles="motorcycles" />
 
       <!-- Список мотоциклов -->
       <div class="garage-grid">

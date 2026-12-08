@@ -1,5 +1,6 @@
 <script setup lang="ts">
-const currentYear = new Date().getFullYear()
+// Serialize the year from SSR so the first client render uses the same value.
+const currentYear = useState('app:current-year', () => new Date().getFullYear())
 </script>
 
 <template>
