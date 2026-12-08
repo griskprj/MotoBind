@@ -97,11 +97,26 @@ const nextMaintenanceText = computed(() => {
   return `через ${formatNumber(data.remaining)} км`
 })
 
+const formatCalendarDate = (value: string) => {
+  // Treat API dates as calendar dates, not browser-local timestamps.
+  // UTC keeps SSR and the browser from rendering different days.
+  const datePart = value.slice(0, 10)
+  const [year, month, day] = datePart.split('-').map(Number)
+  if (!year || !month || !day) return '—'
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date)
+}
+
 const lastMaintenanceText = computed(() => {
   const m = lastMaintenance.value
   if (!m) return '—'
   if (m.completed_mileage) return `${formatNumber(m.completed_mileage)} км`
-  if (m.completed_date) return new Date(m.completed_date).toLocaleDateString('ru-RU')
+  if (m.completed_date) return formatCalendarDate(m.completed_date)
   return '—'
 })
 
