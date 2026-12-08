@@ -1,20 +1,14 @@
 <script setup lang="ts">
 import type { Motorcycle, Maintenance } from '~/types'
 
-const api = useApi()
+const props = defineProps<{ motorcycles: Motorcycle[] }>()
 
-const { data: motorcycles, pending } = await useAsyncData(
-  'garage-stats',
-  () => api.motorcycle.list(),
-  { default: () => [] }
-)
-
-const motorcyclesCount = computed(() => motorcycles.value?.length || 0)
+const motorcyclesCount = computed(() => props.motorcycles?.length || 0)
 
 const plannedMaintenances = computed(() => {
-  if (!motorcycles.value) return []
+  if (!props.motorcycles) return []
   const list: Array<Maintenance & { motorcycle: Motorcycle }> = []
-  for (const moto of motorcycles.value) {
+  for (const moto of props.motorcycles) {
     for (const m of moto.maintenances || []) {
       if (m.status === 'planned') {
         list.push({ ...m, motorcycle: moto })
@@ -58,8 +52,8 @@ const nearestMaintenance = computed(() => {
 })
 
 const totalMileage = computed(() => {
-  if (!motorcycles.value) return 0
-  return motorcycles.value.reduce((sum, moto) => sum + (moto.mileage || 0), 0)
+  if (!props.motorcycles) return 0
+  return props.motorcycles.reduce((sum, moto) => sum + (moto.mileage || 0), 0)
 })
 
 const formatNumber = (val: number) => {
@@ -83,7 +77,7 @@ const nearestText = computed(() => {
 </script>
 
 <template>
-  <div class="cards-grid" :class="{ 'cards-grid--loading': pending }">
+  <div class="cards-grid">
     <!-- Мотоциклы -->
     <BaseCard class="card">
       <div class="icon">
