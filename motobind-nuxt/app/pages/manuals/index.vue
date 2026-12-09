@@ -319,12 +319,27 @@ onMounted(loadManuals)
         </article>
       </div>
 
-      <BasePagination
-        v-if="!pending && !error && manuals.length > 0"
-        v-model="page"
-        :total-pages="totalPages"
-        :disabled="pending"
-      />
+      <div v-if="!pending && !error && manuals.length > 0 && totalPages > 1" class="pagination">
+        <BaseButton
+          variant="secondary"
+          size="sm"
+          :disabled="page <= 1"
+          aria-label="Предыдущая страница"
+          @click="page--"
+        >
+          <i class="fa-solid fa-chevron-left" aria-hidden="true" />
+        </BaseButton>
+        <span>Страница <strong>{{ page }}</strong> из {{ totalPages }}</span>
+        <BaseButton
+          variant="secondary"
+          size="sm"
+          :disabled="page >= totalPages"
+          aria-label="Следующая страница"
+          @click="page++"
+        >
+          <i class="fa-solid fa-chevron-right" aria-hidden="true" />
+        </BaseButton>
+      </div>
     </section>
   </main>
 </template>
@@ -725,7 +740,15 @@ onMounted(loadManuals)
 }
 
 /* Пагинация */
-
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
 
 .pagination strong { color: var(--color-text); }
 

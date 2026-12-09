@@ -8,13 +8,6 @@ from app.models.email_campaign import EmailCampaign
 from app.models.lesson import Lesson
 from app.models.maintenance import Maintenance
 from app.models.maintenance_event import MaintenanceEvent, MaintenanceWork
-from app.models.maintenance_v2 import (
-    MaintenanceRecord,
-    MaintenanceRecordWork,
-    MaintenanceTemplate,
-    MaintenanceTemplateWork,
-    MaintenanceRecurrenceLink,
-)
 from app.models.manual import Manual, ManualStep
 from app.models.motorcycle import Motorcycle
 from app.models.motorcycle_component import (
@@ -71,9 +64,4 @@ __all__ = [
     "ConditionRating",
     "MaintenanceEvent",
     "MaintenanceWork",
-    "MaintenanceRecord",
-    "MaintenanceRecordWork",
-    "MaintenanceTemplate",
-    "MaintenanceTemplateWork",
-    "MaintenanceRecurrenceLink",
 ]

@@ -18,10 +18,6 @@ const mediaUrl = useMediaUrl()
 const posts = ref<Post[]>([])
 const pending = ref(false)
 const page = ref(1)
-const totalPages = ref(0)
-const totalPosts = ref(0)
-const hasPrev = ref(false)
-const hasNext = ref(false)
 
 // Состояние для формы создания
 const newContent = ref('')
@@ -29,16 +25,11 @@ const imageFile = ref<File | null>(null)
 const isSubmitting = ref(false)
 
 // Загрузка постов
-async function loadPosts(targetPage = page.value) {
+async function loadPosts() {
   pending.value = true
   try {
-    const res = await api.social.getPosts({ page: targetPage, per_page: 10 })
+    const res = await api.social.getPosts({ page: page.value, per_page: 10 })
     posts.value = res.posts || []
-    page.value = res.current_page || targetPage
-    totalPages.value = res.pages || 0
-    totalPosts.value = res.total || 0
-    hasPrev.value = res.has_prev || false
-    hasNext.value = res.has_next || false
   } catch (e) {
     console.error(e)
     toast.error('Не удалось загрузить ленту')
@@ -47,10 +38,7 @@ async function loadPosts(targetPage = page.value) {
   }
 }
 
-onMounted(() => loadPosts(1))
-watch(page, (nextPage, previousPage) => {
-  if (nextPage !== previousPage) loadPosts(nextPage)
-})
+onMounted(loadPosts)
 
 // Создание поста
 async function createPost() {
@@ -65,8 +53,7 @@ async function createPost() {
     newContent.value = ''
     imageFile.value = null
     toast.success('Пост опубликован!')
-    if (page.value !== 1) page.value = 1
-    else await loadPosts(1) // Новый пост находится в начале ленты
+    await loadPosts() // Обновляем ленту
   } catch (e) {
     toast.error('Ошибка публикации')
   } finally {
@@ -181,13 +168,6 @@ async function toggleLike(post: Post) {
         </div>
       </BaseCard>
     </div>
-
-    <BasePagination
-      v-model="page"
-      :total-pages="totalPages"
-      :total-items="totalPosts"
-      :disabled="pending"
-    />
   </div>
 </template>
 
@@ -355,16 +335,4 @@ async function toggleLike(post: Post) {
   flex-direction: column;
   gap: var(--space-4);
 }
-
-
-
-
-
-
-
-
-
-
-
-
 </style>

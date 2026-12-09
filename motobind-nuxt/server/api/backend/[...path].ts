@@ -9,16 +9,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const apiPrefix = String(config.flaskApiPrefix || '/api').replace(/^\/+|\/+$/g, '')
-  let path = `/${apiPrefix}/${routePath}`
-  // Nuxt's catch-all route parameter drops the trailing slash. Restore it for
-  // Flask collection endpoints that are registered with a trailing slash,
-  // otherwise Flask answers with an unnecessary 308 redirect.
-  if (
-    /^motorcycle\/\d+\/components$/.test(routePath) ||
-    routePath === 'v2/maintenance-templates'
-  ) {
-    path += '/'
-  }
+  const path = `/${apiPrefix}/${routePath}`
   const method = getMethod(event)
   const isRobokassaCallback = routePath === 'payments/robokassa/result'
   const isPublicSeoContent = [
