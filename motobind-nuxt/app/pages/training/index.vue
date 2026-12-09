@@ -126,6 +126,16 @@ const articles = computed(() => articlesData.value?.articles || [])
         :to="`/training/articles/${article.slug}`"
         class="card"
       >
+        <div
+          class="card-cover article-cover"
+          :style="article.cover_url ? { backgroundImage: `url(${useMediaUrl()(article.cover_url)})` } : {}"
+          role="img"
+          :aria-label="`Обложка статьи: ${article.title}`"
+        >
+          <span v-if="!article.cover_url" class="article-cover-placeholder">
+            <i class="fa-regular fa-file-lines"></i>
+          </span>
+        </div>
         <div class="card-content">
           <h2 class="card-title">{{ article.title }}</h2>
           <p class="card-desc">{{ article.short_description }}</p>
@@ -180,6 +190,8 @@ const articles = computed(() => articlesData.value?.articles || [])
 
 .card { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
 .card-cover { height: 160px; background: var(--color-surface-secondary); background-size: cover; background-position: center; }
+.article-cover { display: flex; align-items: center; justify-content: center; }
+.article-cover-placeholder { color: var(--color-text-tertiary); font-size: 2rem; }
 .card-content { padding: var(--space-4); display: flex; flex-direction: column; flex: 1; }
 .card-title { font-size: var(--text-lg); font-weight: var(--fw-bold); margin-bottom: var(--space-2); }
 .card-desc { font-size: var(--text-sm); color: var(--color-text-secondary); flex: 1; margin-bottom: var(--space-3); }
