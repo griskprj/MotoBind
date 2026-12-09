@@ -1,5 +1,6 @@
 // ============================================================
-// Design tokens — CSS-переменные
+// Design tokens — MotoBind
+// Палитра: restrained violet / graphite / neutral surfaces
 // ============================================================
 
 :root {
@@ -8,11 +9,11 @@
   // ==========================================================
   // Brand
   // ==========================================================
-  --color-brand: #6D4AFF;
-  --color-brand-hover: #5A3AE0;
-  --color-brand-active: #4A2FC2;
-  --color-brand-soft: #EFEBFF;
-  --color-brand-soft-hover: #E4DDFF;
+  --color-brand: #6548E8;
+  --color-brand-hover: #563AD2;
+  --color-brand-active: #472FB4;
+  --color-brand-soft: #EEEAFE;
+  --color-brand-soft-hover: #E3DDFC;
 
   --color-primary: var(--color-brand);
   --color-primary-hover: var(--color-brand-hover);
@@ -22,74 +23,74 @@
   // ==========================================================
   // Backgrounds
   // ==========================================================
-  --color-bg: #F7F7FA;
-  --color-bg-secondary: #EEF0F4;
+  --color-bg: #F6F6F8;
+  --color-bg-secondary: #ECEEF2;
 
   --color-surface: #FFFFFF;
-  --color-surface-secondary: #F8F9FB;
-  --color-surface-hover: #F0F2F5;
-  --color-surface-active: #E9EBF0;
+  --color-surface-secondary: #F7F7F9;
+  --color-surface-hover: #F0F1F4;
+  --color-surface-active: #E8EAF0;
 
   // ==========================================================
-  // Sidebar / Header (в светлой теме — светлые)
+  // Sidebar / Header
   // ==========================================================
   --color-sidebar: #FFFFFF;
-  --color-sidebar-secondary: #F8F9FB;
-  --color-sidebar-hover: #F0F2F5;
-  --color-sidebar-active: #E9EBF0;
+  --color-sidebar-secondary: #F7F7F9;
+  --color-sidebar-hover: #F0F1F4;
+  --color-sidebar-active: #E8EAF0;
 
   --color-header: #FFFFFF;
 
   // ==========================================================
   // Text
   // ==========================================================
-  --color-text: #171B21;
-  --color-text-secondary: #66707D;
-  --color-text-tertiary: #929BA7;
-  --color-text-disabled: #B5BCC5;
+  --color-text: #191A1F;
+  --color-text-secondary: #626875;
+  --color-text-tertiary: #858B97;
+  --color-text-disabled: #B2B7C0;
 
   --color-text-inverse: #FFFFFF;
-  --color-text-inverse-secondary: #C8D0D9;
+  --color-text-inverse-secondary: #D0D3DA;
 
   // ==========================================================
   // Borders
   // ==========================================================
-  --color-border: #DDE1E7;
-  --color-border-light: #E9ECF0;
-  --color-border-dark: #C9CED6;
+  --color-border: #DADDE4;
+  --color-border-light: #E8EAF0;
+  --color-border-dark: #C5CAD4;
 
   // ==========================================================
   // Status
   // ==========================================================
-  --color-success: #18A66A;
-  --color-success-soft: #E7F7F0;
-  --color-success-strong: #128455;
+  --color-success: #16845A;
+  --color-success-soft: #E8F4EE;
+  --color-success-strong: #116B49;
 
-  --color-warning: #D88919;
-  --color-warning-soft: #FFF4DF;
-  --color-warning-strong: #B56F0F;
+  --color-warning: #A96812;
+  --color-warning-soft: #FBF1DF;
+  --color-warning-strong: #87520D;
 
-  --color-danger: #D94A4A;
-  --color-danger-soft: #FCEAEA;
-  --color-danger-strong: #B93636;
+  --color-danger: #C8424A;
+  --color-danger-soft: #F9E9EA;
+  --color-danger-strong: #A93239;
 
-  --color-info: #3E82D7;
-  --color-info-soft: #EAF3FD;
-  --color-info-strong: #2E68B3;
+  --color-info: #326FB5;
+  --color-info-soft: #EAF1F9;
+  --color-info-strong: #285B96;
 
   // ==========================================================
   // Focus
   // ==========================================================
-  --color-focus: rgb(109 74 255 / 35%);
+  --color-focus: rgb(101 72 232 / 32%);
   --shadow-focus: 0 0 0 3px var(--color-focus);
 
   // ==========================================================
   // Shadows
   // ==========================================================
-  --shadow-sm: 0 1px 2px rgb(16 24 40 / 4%);
-  --shadow-md: 0 4px 12px rgb(16 24 40 / 6%);
-  --shadow-lg: 0 10px 30px rgb(16 24 40 / 8%);
-  --shadow-modal: 0 8px 24px rgb(16 24 40 / 12%);
+  --shadow-sm: 0 1px 2px rgb(22 26 34 / 4%);
+  --shadow-md: 0 4px 12px rgb(22 26 34 / 6%);
+  --shadow-lg: 0 10px 30px rgb(22 26 34 / 8%);
+  --shadow-modal: 0 8px 24px rgb(22 26 34 / 12%);
 
   // ==========================================================
   // Spacing
@@ -133,10 +134,10 @@
   // ==========================================================
   // Radius
   // ==========================================================
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 7px;
+  --radius-xl: 10px;
   --radius-full: 9999px;
 
   // ==========================================================
@@ -178,110 +179,127 @@
   --accent: var(--color-brand);
   --accent-hover: var(--color-brand-hover);
   --accent-light: var(--color-brand-soft);
-  --accent-trans: color-mix(in srgb, var(--color-brand) 15%, transparent);
+  --accent-trans: color-mix(in srgb, var(--color-brand) 12%, transparent);
   --accent-text: var(--color-brand);
 
   --danger: var(--color-danger);
   --danger-hover: var(--color-danger-strong);
-  --danger-trans: color-mix(in srgb, var(--color-danger) 15%, transparent);
+  --danger-trans: color-mix(in srgb, var(--color-danger) 12%, transparent);
   --danger-text: var(--color-danger);
 
   --success: var(--color-success);
   --success-hover: var(--color-success-strong);
-  --success-trans: color-mix(in srgb, var(--color-success) 15%, transparent);
+  --success-trans: color-mix(in srgb, var(--color-success) 12%, transparent);
   --success-text: var(--color-success);
 
   --warning: var(--color-warning);
   --warning-hover: var(--color-warning-strong);
-  --warning-trans: color-mix(in srgb, var(--color-warning) 15%, transparent);
+  --warning-trans: color-mix(in srgb, var(--color-warning) 12%, transparent);
   --warning-text: var(--color-warning);
 
   --info: var(--color-info);
   --info-hover: var(--color-info-strong);
-  --info-trans: color-mix(in srgb, var(--color-info) 15%, transparent);
+  --info-trans: color-mix(in srgb, var(--color-info) 12%, transparent);
   --info-text: var(--color-info);
 }
 
 // ============================================================
 // Dark theme
-//
 // Включается через [data-theme="dark"] на <html>.
-// CSS-переменные переопределяются на том же уровне.
 // ============================================================
 
 [data-theme='dark'] {
   color-scheme: dark;
 
+  // ==========================================================
   // Backgrounds
-  --color-bg: #0D1117;
-  --color-bg-secondary: #111820;
+  // ==========================================================
+  --color-bg: #101114;
+  --color-bg-secondary: #15171C;
 
-  --color-surface: #151B23;
-  --color-surface-secondary: #1A212A;
-  --color-surface-hover: #202832;
-  --color-surface-active: #26313D;
+  --color-surface: #191C22;
+  --color-surface-secondary: #1E2229;
+  --color-surface-hover: #252A32;
+  --color-surface-active: #2C323C;
 
+  // ==========================================================
   // Sidebar / Header
-  --color-sidebar: #090E14;
-  --color-sidebar-secondary: #0F161F;
-  --color-sidebar-hover: #16212C;
-  --color-sidebar-active: #1D2B39;
+  // ==========================================================
+  --color-sidebar: #0D0F13;
+  --color-sidebar-secondary: #14171C;
+  --color-sidebar-hover: #1A1E25;
+  --color-sidebar-active: #222832;
 
-  --color-header: #0B1118;
+  --color-header: #121419;
 
+  // ==========================================================
   // Text
-  --color-text: #F1F3F5;
-  --color-text-secondary: #9AA5B1;
-  --color-text-tertiary: #6F7A87;
-  --color-text-disabled: #4E5966;
+  // ==========================================================
+  --color-text: #F2F2F4;
+  --color-text-secondary: #A5A9B2;
+  --color-text-tertiary: #7D838E;
+  --color-text-disabled: #555B65;
 
-  --color-text-inverse: #161A20;
-  --color-text-inverse-secondary: #66707D;
+  --color-text-inverse: #17191E;
+  --color-text-inverse-secondary: #646A75;
 
+  // ==========================================================
   // Borders
-  --color-border: #2A333F;
-  --color-border-light: #222B35;
-  --color-border-dark: #394452;
+  // ==========================================================
+  --color-border: #30343D;
+  --color-border-light: #252931;
+  --color-border-dark: #414752;
 
+  // ==========================================================
   // Brand
-  --color-brand: #8B7CFF;
-  --color-brand-hover: #9A8DFF;
-  --color-brand-active: #7869EA;
-  --color-brand-soft: #27223F;
-  --color-brand-soft-hover: #2F2A4D;
+  // ==========================================================
+  --color-brand: #927BFF;
+  --color-brand-hover: #A18FFF;
+  --color-brand-active: #8068EB;
+  --color-brand-soft: #29233F;
+  --color-brand-soft-hover: #342B50;
 
   --color-primary: var(--color-brand);
   --color-primary-hover: var(--color-brand-hover);
   --color-primary-active: var(--color-brand-active);
   --color-primary-light: var(--color-brand-soft);
 
+  // ==========================================================
   // Status
-  --color-success: #35C98A;
-  --color-success-soft: #18382D;
-  --color-success-strong: #4ADE9C;
+  // ==========================================================
+  --color-success: #42B883;
+  --color-success-soft: #193329;
+  --color-success-strong: #65D19E;
 
-  --color-warning: #F2A93B;
-  --color-warning-soft: #3A2C18;
-  --color-warning-strong: #FFC15C;
+  --color-warning: #E5A542;
+  --color-warning-soft: #382B1B;
+  --color-warning-strong: #F2BD68;
 
-  --color-danger: #F06A6A;
-  --color-danger-soft: #3D2023;
-  --color-danger-strong: #FF8585;
+  --color-danger: #E36B70;
+  --color-danger-soft: #392326;
+  --color-danger-strong: #F18A8E;
 
-  --color-info: #62A4F2;
-  --color-info-soft: #1C2E45;
-  --color-info-strong: #82B7F5;
+  --color-info: #72A8E3;
+  --color-info-soft: #1D2B3D;
+  --color-info-strong: #91BCEB;
 
+  // ==========================================================
   // Focus
-  --color-focus: rgb(139 124 255 / 40%);
+  // ==========================================================
+  --color-focus: rgb(146 123 255 / 38%);
+  --shadow-focus: 0 0 0 3px var(--color-focus);
 
+  // ==========================================================
   // Shadows
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 20%);
-  --shadow-md: 0 4px 12px rgb(0 0 0 / 25%);
-  --shadow-lg: 0 10px 30px rgb(0 0 0 / 35%);
-  --shadow-modal: 0 8px 24px rgb(0 0 0 / 50%);
+  // ==========================================================
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 22%);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 28%);
+  --shadow-lg: 0 10px 30px rgb(0 0 0 / 38%);
+  --shadow-modal: 0 8px 24px rgb(0 0 0 / 52%);
 
-  // Bridge (legacy)
+  // ==========================================================
+  // Bridge (LEGACY)
+  // ==========================================================
   --bg-primary: var(--color-bg);
   --bg-secondary: var(--color-bg-secondary);
   --bg-card: var(--color-surface);
@@ -301,27 +319,27 @@
   --accent: var(--color-brand);
   --accent-hover: var(--color-brand-hover);
   --accent-light: var(--color-brand-soft);
-  --accent-trans: color-mix(in srgb, var(--color-brand) 20%, transparent);
+  --accent-trans: color-mix(in srgb, var(--color-brand) 16%, transparent);
   --accent-text: var(--color-brand);
 
   --danger: var(--color-danger);
   --danger-hover: var(--color-danger-strong);
-  --danger-trans: color-mix(in srgb, var(--color-danger) 20%, transparent);
+  --danger-trans: color-mix(in srgb, var(--color-danger) 16%, transparent);
   --danger-text: var(--color-danger);
 
   --success: var(--color-success);
   --success-hover: var(--color-success-strong);
-  --success-trans: color-mix(in srgb, var(--color-success) 20%, transparent);
+  --success-trans: color-mix(in srgb, var(--color-success) 16%, transparent);
   --success-text: var(--color-success);
 
   --warning: var(--color-warning);
   --warning-hover: var(--color-warning-strong);
-  --warning-trans: color-mix(in srgb, var(--color-warning) 20%, transparent);
+  --warning-trans: color-mix(in srgb, var(--color-warning) 16%, transparent);
   --warning-text: var(--color-warning);
 
   --info: var(--color-info);
   --info-hover: var(--color-info-strong);
-  --info-trans: color-mix(in srgb, var(--color-info) 20%, transparent);
+  --info-trans: color-mix(in srgb, var(--color-info) 16%, transparent);
   --info-text: var(--color-info);
 }
 
