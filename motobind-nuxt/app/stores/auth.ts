@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import type { LoginPayload, User } from '~/types'
 
-type AuthStatus = 'idle' | 'loading' | 'authenticated' | 'guest'
+type AuthStatus = 'idle' | 'loading' | 'authenticated' | 'guest' | 'unavailable'
 
 export const useAuthStore = defineStore('auth', () => {
   const api = useApi()
@@ -9,6 +9,8 @@ export const useAuthStore = defineStore('auth', () => {
   const user = useState<User | null>('auth:user', () => null)
   const status = useState<AuthStatus>('auth:status', () => 'idle')
   const pending = useState<Promise<User | null> | null>('auth:pending', () => null)
+  const lastFetchAttemptAt = useState<number>('auth:lastFetchAttemptAt', () => 0)
+  const retryDelayMs = 15_000
 
   const isAuthenticated = computed(() => status.value === 'authenticated' && !!user.value)
   const isAdmin = computed(() => user.value?.role === 'admin')
@@ -17,8 +19,10 @@ export const useAuthStore = defineStore('auth', () => {
   async function fetchUser(force = false): Promise<User | null> {
     if (!force && status.value === 'authenticated') return user.value
     if (!force && status.value === 'guest') return null
+    if (!force && status.value === 'unavailable' && Date.now() - lastFetchAttemptAt.value < retryDelayMs) return user.value
     if (pending.value) return pending.value
 
+    lastFetchAttemptAt.value = Date.now()
     status.value = 'loading'
 
     let resolve!: (v: User | null) => void
@@ -33,7 +37,9 @@ export const useAuthStore = defineStore('auth', () => {
         resolve(me)
       } catch (e: any) {
         if (e?.status === 429) {
-          status.value = user.value ? 'authenticated' : 'idle'
+          // Rate limiting is not proof that the session is invalid. Keep the route
+          // usable and avoid immediately hammering /auth/me from other callers.
+          status.value = user.value ? 'authenticated' : 'unavailable'
           resolve(user.value)
         } else {
           user.value = null

@@ -182,11 +182,12 @@ const statusLabels = { active: 'Активен', banned: 'Забанен' }
       </div>
     </BaseCard>
 
-    <div v-if="data && data.pages > 1" class="pagination">
-      <BaseButton variant="secondary" :disabled="page <= 1" @click="page--"><i class="fa-solid fa-chevron-left"></i></BaseButton>
-      <span>Страница {{ page }} из {{ data.pages }}</span>
-      <BaseButton variant="secondary" :disabled="page >= data.pages" @click="page++"><i class="fa-solid fa-chevron-right"></i></BaseButton>
-    </div>
+    <BasePagination
+      v-if="data"
+      v-model="page"
+      :total-pages="data.pages"
+      :total-items="data.stats.total"
+    />
 
     <Teleport to="body">
       <div v-if="editingUser" class="modal-backdrop" @click.self="closeEdit">
@@ -240,7 +241,7 @@ const statusLabels = { active: 'Активен', banned: 'Забанен' }
 .badge--admin { background: var(--color-brand-soft); color: var(--color-brand); }.badge--motoclub { background: var(--color-info-soft); color: var(--color-info); }.badge--motorcyclist { background: var(--color-surface-secondary); color: var(--color-text-secondary); }.badge--success { background: var(--color-success-soft); color: var(--color-success-strong); }.badge--danger { background: var(--color-danger-soft); color: var(--color-danger-strong); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 260px; }
 .loading { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); }.empty { padding: var(--space-8); text-align: center; color: var(--color-text-secondary); }
-.pagination { display: flex; justify-content: center; align-items: center; gap: var(--space-3); }
+
 .modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: rgb(0 0 0 / 60%); }
 .edit-modal { width: min(100%, 480px); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 .modal-header { display: flex; justify-content: space-between; align-items: flex-start; padding: var(--space-4); border-bottom: 1px solid var(--color-border); h2 { font-size: var(--text-lg); font-weight: var(--fw-semibold); } p { color: var(--color-text-tertiary); font-size: var(--text-xs); margin-top: 4px; } }

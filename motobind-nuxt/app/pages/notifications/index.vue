@@ -162,15 +162,7 @@ const formatDate = (iso: string) => {
     </div>
 
     <!-- Пагинация -->
-    <div v-if="totalPages > 1" class="pagination">
-      <BaseButton variant="secondary" :disabled="page <= 1" @click="page--">
-        <i class="fa-solid fa-chevron-left"></i>
-      </BaseButton>
-      <span>Страница {{ page }} из {{ totalPages }}</span>
-      <BaseButton variant="secondary" :disabled="page >= totalPages" @click="page++">
-        <i class="fa-solid fa-chevron-right"></i>
-      </BaseButton>
-    </div>
+    <BasePagination v-model="page" :total-pages="totalPages" />
   </div>
 </template>
 
@@ -340,5 +332,5 @@ const formatDate = (iso: string) => {
 }
 .notif-actions { display: flex; gap: var(--space-1); flex-shrink: 0; align-items: flex-start; }
 
-.pagination { display: flex; justify-content: center; align-items: center; gap: var(--space-3); }
+
 </style>

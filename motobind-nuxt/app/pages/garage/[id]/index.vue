@@ -22,7 +22,6 @@ useSeoMeta({
 const activeTab = ref('overview')
 const tabs = [
   { id: 'overview', label: 'Обзор' },
-  { id: 'components', label: 'Компоненты' },
   { id: 'maintenance', label: 'Обслуживание' },
   { id: 'history', label: 'История' },
   { id: 'diagnostics', label: 'Диагностика' },
@@ -39,11 +38,6 @@ const heroBackground = computed(() => {
   return url ? `url(${url})` : 'none'
 })
 
-const pendingComponentId = ref<number | null>(null)
-function onOpenComponentEvent(componentId: number) {
-  pendingComponentId.value = componentId
-  activeTab.value = 'maintenance'
-}
 </script>
 
 <template>
@@ -121,25 +115,14 @@ function onOpenComponentEvent(componentId: number) {
           v-if="activeTab === 'overview'"
           :motorcycle="motorcycle"
           @updated="onUpdated"
-          @open-components="activeTab = 'components'"
           @open-history="activeTab = 'maintenance'"
         />
 
-        <!-- Компоненты -->
-        <MotorcycleComponentsTab
-          v-else-if="activeTab === 'components'"
-          :motorcycle="motorcycle"
-          @updated="onUpdated"
-          @open-event="activeTab = 'maintenance'"
-        />
-
         <!-- Обслуживание -->
-        <MotorcycleMaintenanceTab
+        <MotorcycleMaintenanceV2Tab
           v-else-if="activeTab === 'maintenance'"
           :motorcycle="motorcycle"
-          :initial-component-id="pendingComponentId"
           @updated="onUpdated"
-          @event-saved="pendingComponentId = null"
         />
 
         <!-- История -->
