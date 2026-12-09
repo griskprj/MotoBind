@@ -23,7 +23,10 @@ export const useAuthStore = defineStore('auth', () => {
     if (pending.value) return pending.value
 
     lastFetchAttemptAt.value = Date.now()
-    status.value = 'loading'
+
+    // Keep an already confirmed session active while it is being revalidated.
+    // Only show the initial loading state when we have no known user yet.
+    if (!user.value) status.value = 'loading'
 
     let resolve!: (v: User | null) => void
     const p = new Promise<User | null>((r) => { resolve = r })
@@ -36,15 +39,19 @@ export const useAuthStore = defineStore('auth', () => {
         status.value = 'authenticated'
         resolve(me)
       } catch (e: any) {
-        if (e?.status === 429) {
-          // Rate limiting is not proof that the session is invalid. Keep the route
-          // usable and avoid immediately hammering /auth/me from other callers.
-          status.value = user.value ? 'authenticated' : 'unavailable'
-          resolve(user.value)
-        } else {
+        const httpStatus = Number(e?.status ?? e?.statusCode ?? 0)
+
+        if (httpStatus === 401) {
+          // Only an explicit Unauthorized response proves that the session
+          // is no longer valid. Network errors and server failures do not.
           user.value = null
           status.value = 'guest'
           resolve(null)
+        } else {
+          // 429, 5xx, network errors and unexpected responses are temporary
+          // availability failures. Preserve any previously confirmed user.
+          status.value = user.value ? 'authenticated' : 'unavailable'
+          resolve(user.value)
         }
       } finally {
         pending.value = null
