@@ -1,7 +1,7 @@
 export default defineNuxtRouteMiddleware(async () => {
   const auth = useAuthStore()
 
-  if (auth.status === 'idle' || auth.status === 'loading') {
+  if (auth.status === 'idle') {
     await auth.fetchUser()
   }
 

@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import type { Motorcycle, Maintenance } from '~/types'
 
-const props = defineProps<{ motorcycles: Motorcycle[] }>()
+const api = useApi()
 
-const motorcyclesCount = computed(() => props.motorcycles?.length || 0)
+const { data: motorcycles, pending } = await useAsyncData(
+  'garage-stats',
+  () => api.motorcycle.list(),
+  { default: () => [] }
+)
+
+const motorcyclesCount = computed(() => motorcycles.value?.length || 0)
 
 const plannedMaintenances = computed(() => {
-  if (!props.motorcycles) return []
+  if (!motorcycles.value) return []
   const list: Array<Maintenance & { motorcycle: Motorcycle }> = []
-  for (const moto of props.motorcycles) {
+  for (const moto of motorcycles.value) {
     for (const m of moto.maintenances || []) {
       if (m.status === 'planned') {
         list.push({ ...m, motorcycle: moto })
@@ -52,19 +58,23 @@ const nearestMaintenance = computed(() => {
 })
 
 const totalMileage = computed(() => {
-  if (!props.motorcycles) return 0
-  return props.motorcycles.reduce((sum, moto) => sum + (moto.mileage || 0), 0)
+  if (!motorcycles.value) return 0
+  return motorcycles.value.reduce((sum, moto) => sum + (moto.mileage || 0), 0)
 })
 
 const formatNumber = (val: number) => {
   return new Intl.NumberFormat('ru-RU').format(val)
 }
 
+const formatDate = (iso?: string | null) => {
+  if (!iso) return ''
+  return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
+}
 
 const nearestText = computed(() => {
   const data = nearestMaintenance.value
   if (!data) return '—'
-  const { remaining, isOverdue } = data
+  const { remaining, isOverdue, maintenance } = data
   if (isOverdue) {
     return `просрочено на ${formatNumber(Math.abs(remaining))} км`
   }
@@ -73,7 +83,7 @@ const nearestText = computed(() => {
 </script>
 
 <template>
-  <div class="cards-grid">
+  <div class="cards-grid" :class="{ 'cards-grid--loading': pending }">
     <!-- Мотоциклы -->
     <BaseCard class="card">
       <div class="icon">
@@ -127,6 +137,10 @@ const nearestText = computed(() => {
   gap: var(--space-4);
   margin-bottom: var(--space-4);
   transition: opacity var(--transition-fast);
+}
+
+.cards-grid--loading {
+  opacity: 0.5;
 }
 
 .card {

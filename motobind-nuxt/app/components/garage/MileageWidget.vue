@@ -95,13 +95,10 @@ const formatMileage = (val: number) => {
 
 const formattedDate = computed(() => {
   if (!props.lastUpdated) return null
-  // API timestamps must render identically during SSR and hydration,
-  // regardless of the server and browser time zones.
   return new Date(props.lastUpdated).toLocaleDateString('ru-RU', {
     day: 'numeric',
     month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
+    year: 'numeric'
   })
 })
 </script>
