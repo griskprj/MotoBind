@@ -4,8 +4,8 @@ const auth = useAuthStore()
 
 <template>
   <div class="default-layout">
-    <!-- Рабочая оболочка: подтверждённая сессия или временная ошибка проверки -->
-    <template v-if="auth.isAuthenticated || auth.status === 'unavailable'">
+    <!-- Для авторизованных: рабочий хедер и сайдбар -->
+    <template v-if="auth.isAuthenticated || auth.status === 'unavailable' || auth.status === 'idle' || auth.status === 'loading'">
       <AppHeader />
       <div class="layout-body">
         <AppSidebar class="desktop-sidebar" />
@@ -15,8 +15,8 @@ const auth = useAuthStore()
       </div>
     </template>
 
-    <!-- Публичная оболочка появляется только после подтверждения гостевой сессии -->
-    <template v-else-if="auth.status === 'guest'">
+    <!-- Для гостей: публичный хедер без сайдбара -->
+    <template v-else>
       <header class="public-header">
         <div class="container header-container">
           <NuxtLink to="/" class="logo">
@@ -29,13 +29,6 @@ const auth = useAuthStore()
         </div>
       </header>
       <main class="public-main">
-        <slot />
-      </main>
-    </template>
-
-    <!-- При SSR и во время первой проверки не показываем ложный гостевой хедер -->
-    <template v-else>
-      <main class="auth-check-main">
         <slot />
       </main>
     </template>
@@ -55,6 +48,7 @@ const auth = useAuthStore()
   background: var(--color-bg);
 }
 
+/* === Авторизованный лэйаут === */
 .layout-body {
   display: flex;
   flex: 1;
@@ -84,11 +78,7 @@ const auth = useAuthStore()
   }
 }
 
-.auth-check-main {
-  flex: 1;
-  min-width: 0;
-}
-
+/* === Публичный лэйаут (для гостей) === */
 .public-header {
   position: sticky;
   top: 0;

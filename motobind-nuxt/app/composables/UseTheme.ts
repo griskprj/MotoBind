@@ -9,12 +9,7 @@ export function useTheme() {
     maxAge: 60 * 60 * 24 * 365,
   })
 
-  // Keep the initial value deterministic between SSR and hydration.
-  // Explicit light/dark preferences are available from the cookie on both sides.
-  // "system" falls back to light until the client can read matchMedia().
-  const resolvedTheme = ref<'light' | 'dark'>(
-    themeCookie.value === 'dark' ? 'dark' : 'light',
-  )
+  const resolvedTheme = ref<'light' | 'dark'>('light')
 
   function applyTheme(theme: Theme) {
     if (import.meta.server) return
@@ -43,14 +38,11 @@ export function useTheme() {
     setTheme(resolvedTheme.value === 'dark' ? 'light' : 'dark')
   }
 
-  // Do not run this immediately during client setup: that can change the
-  // SSR-rendered <html data-theme> before Vue hydrates the application.
   watch(themeCookie, (newVal) => {
     applyTheme(newVal)
-  })
+  }, { immediate: true })
 
   onMounted(() => {
-    // Resolve "system" only after hydration, when matchMedia is available.
     applyTheme(themeCookie.value)
 
     const mq = window.matchMedia('(prefers-color-scheme: dark)')

@@ -24,10 +24,6 @@ const baseFetch = $fetch.create({
   },
   async onResponseError({ response }) {
     if (response.status === 401 && import.meta.client) {
-      // /auth/me is the guest-session probe. Route middleware owns its
-      // redirect so this global handler must not start a competing navigation.
-      if (response.url.includes('/api/backend/auth/me')) return
-
       const auth = useAuthStore()
       auth.user = null
       auth.status = 'guest'

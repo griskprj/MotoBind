@@ -23,7 +23,7 @@ watch(() => route.path, loadUnreadCount)
   <header class="app-header">
     <!-- Логотип и бургер (мобилка) -->
     <div class="header-left">
-      <button type="button" class="burger" aria-label="Открыть меню" :aria-expanded="isMenuOpen" @click="isMenuOpen = !isMenuOpen">
+      <button class="burger" @click="isMenuOpen = !isMenuOpen">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/>
         </svg>
