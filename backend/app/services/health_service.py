@@ -3,7 +3,6 @@ from typing import Optional
 
 from app.extensions import db
 from app.models.motorcycle import Motorcycle
-from app.models.maintenance_v2 import MaintenanceRecord, MaintenanceRecordWork, MaintenanceRecordStatus, MaintenanceWorkStatus
 from app.models.motorcycle_component import (
     ComponentCategory,
     ConditionRating,
@@ -119,31 +118,11 @@ class HealthService:
         current_mileage = moto.mileage
         today = date.today()
 
-        planned_rows = (
-            db.session.query(MaintenanceRecordWork)
-            .join(MaintenanceRecord, MaintenanceRecordWork.record_id == MaintenanceRecord.id)
-            .filter(
-                MaintenanceRecord.motorcycle_id == moto_id,
-                MaintenanceRecord.status.in_([MaintenanceRecordStatus.PLANNED, "in_progress"]),
-                MaintenanceRecordWork.status == MaintenanceWorkStatus.PLANNED,
-                MaintenanceRecordWork.component_id.isnot(None),
-            )
-            .order_by(
-                MaintenanceRecordWork.planned_date.asc().nullslast(),
-                MaintenanceRecordWork.planned_mileage.asc().nullslast(),
-            )
-            .all()
-        )
-        planned_by_component = {}
-        for work in planned_rows:
-            planned_by_component.setdefault(work.component_id, work)
-
         items: list[dict] = []
         for c in components:
             resource = HealthService.calculate_component_resource(
                 c, current_mileage, today
             )
-            planned_work = planned_by_component.get(c.id)
             items.append(
                 {
                     "id": c.id,
@@ -152,22 +131,17 @@ class HealthService:
                     "template_key": c.template_key,
                     "condition_rating": c.condition_rating,
                     "is_safety": c.category == ComponentCategory.BRAKE,
-                    "is_planned": planned_work is not None,
-                    "planned_date": planned_work.planned_date.isoformat() if planned_work and planned_work.planned_date else None,
-                    "planned_mileage": planned_work.planned_mileage if planned_work else None,
                     **resource,
                 }
             )
 
-        # Запланированная работа закрывает предупреждение о просрочке в сводке:
-        # владелец уже учёл обслуживание в плане и не должен видеть дублирующий сигнал.
-        overdue = [i for i in items if i["status"] == ComponentStatus.OVERDUE and not i["is_planned"]]
-        due_soon = [i for i in items if i["status"] == ComponentStatus.DUE_SOON and not i["is_planned"]]
-        unknown = [i for i in items if i["status"] == ComponentStatus.UNKNOWN and not i["is_planned"]]
-        ok = [i for i in items if i["status"] == ComponentStatus.OK and not i["is_planned"]]
+        overdue = [i for i in items if i["status"] == ComponentStatus.OVERDUE]
+        due_soon = [i for i in items if i["status"] == ComponentStatus.DUE_SOON]
+        unknown = [i for i in items if i["status"] == ComponentStatus.UNKNOWN]
+        ok = [i for i in items if i["status"] == ComponentStatus.OK]
 
         bad_by_owner = [
-            i for i in items if i.get("condition_rating") == ConditionRating.BAD and not i["is_planned"]
+            i for i in items if i.get("condition_rating") == ConditionRating.BAD
         ]
 
         safety_attention = [
@@ -175,8 +149,8 @@ class HealthService:
             for i in items
             if i["is_safety"]
             and (
-                (i["status"] == ComponentStatus.OVERDUE and not i["is_planned"])
-                or (i.get("condition_rating") == ConditionRating.BAD and not i["is_planned"])
+                i["status"] == ComponentStatus.OVERDUE
+                or i.get("condition_rating") == ConditionRating.BAD
             )
         ]
         safety_ids = {i["id"] for i in safety_attention}
@@ -193,7 +167,7 @@ class HealthService:
         assessed = [
             i
             for i in items
-            if i["id"] not in safety_ids and i["status"] != ComponentStatus.UNKNOWN and not i["is_planned"]
+            if i["id"] not in safety_ids and i["status"] != ComponentStatus.UNKNOWN
         ]
         overall = None
         overall_label = "недостаточно данных"
@@ -231,7 +205,6 @@ class HealthService:
                 "overdue": len(overdue),
                 "unknown": len(unknown),
                 "safety_attention": len(safety_attention),
-                "planned": sum(1 for i in items if i["is_planned"]),
             },
             "safety_attention": safety_attention,
             "attention": attention,

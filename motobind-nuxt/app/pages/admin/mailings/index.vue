@@ -93,7 +93,6 @@ watch(() => form.target, (target) => {
 })
 
 onMounted(loadMailings)
-watch(page, loadMailings)
 
 function chooseUser(user: AdminUser) {
   selectedUser.value = user
@@ -339,7 +338,11 @@ function formatDate(value?: string | null) {
         </div>
       </BaseCard>
 
-      <BasePagination v-model="page" :total-pages="totalPages" :disabled="loading" />
+      <div v-if="totalPages > 1" class="pagination">
+        <BaseButton variant="secondary" :disabled="page <= 1 || loading" @click="page--; loadMailings()"><i class="fa-solid fa-chevron-left"></i></BaseButton>
+        <span>Страница {{ page }} из {{ totalPages }}</span>
+        <BaseButton variant="secondary" :disabled="page >= totalPages || loading" @click="page++; loadMailings()"><i class="fa-solid fa-chevron-right"></i></BaseButton>
+      </div>
     </section>
 
     <BaseModal v-if="selectedMailing" :title="`Рассылка #${selectedMailing.id}`" @close="selectedMailing = null">
@@ -431,7 +434,7 @@ function formatDate(value?: string | null) {
 .empty-state i { font-size: 26px; color: var(--color-text-tertiary); margin-bottom: var(--space-1); }
 .empty-state strong { color: var(--color-text); }.empty-state span { font-size: var(--text-sm); }
 .loading-state { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); }
-
+.pagination { display: flex; align-items: center; justify-content: center; gap: var(--space-3); font-size: var(--text-sm); color: var(--color-text-secondary); }
 .mailing-details { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .detail-meta { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-tertiary); font-size: var(--text-xs); }
 .mailing-details h3 { font-size: var(--text-lg); font-weight: var(--fw-semibold); }

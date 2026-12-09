@@ -91,16 +91,6 @@ class User(db.Model):
     posts = db.relationship(
         "Post", back_populates="author", cascade="all, delete-orphan"
     )
-    post_likes = db.relationship(
-        "PostLike",
-        back_populates="user",
-        cascade="all, delete-orphan",
-    )
-    post_comments = db.relationship(
-        "PostComment",
-        back_populates="user",
-        cascade="all, delete-orphan",
-    )
 
     business_account = db.relationship(
         "BusinessAccount",

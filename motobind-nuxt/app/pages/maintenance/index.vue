@@ -1,370 +1,586 @@
 <script setup lang="ts">
-import type { Motorcycle } from '~/types'
-import type { MaintenanceRecord, MaintenanceRecordWork } from '~/types/maintenance_v2'
+import type { Motorcycle, Maintenance, MaintenanceEvent, MotorcycleComponent } from '~/types'
 
 definePageMeta({ middleware: 'auth' })
-useSeoMeta({ title: 'Центр обслуживания', robots: 'noindex' })
+
+useSeoMeta({
+  title: 'Центр обслуживания',
+  robots: 'noindex',
+})
 
 const api = useApi()
 const toast = useToast()
+
 const { data: motorcycles, pending, error, refresh } = await useAsyncData(
   'maintenance-center',
   () => api.motorcycle.list(),
-  { default: () => [] },
+  { default: () => [] }
 )
 
-const records = ref<MaintenanceRecord[]>([])
-const recordsLoading = ref(false)
-const activeTab = ref<'planned' | 'history'>('planned')
+const allComponents = ref<MotorcycleComponent[]>([])
+const componentsLoading = ref(false)
+
+async function loadAllComponents() {
+  if (!motorcycles.value?.length) return
+  componentsLoading.value = true
+  try {
+    const promises = motorcycles.value.map(m => api.components.list(m.id))
+    const results = await Promise.all(promises)
+    allComponents.value = results.flatMap((res: any) => res.components)
+  } catch {
+    allComponents.value = []
+  } finally {
+    componentsLoading.value = false
+  }
+}
+
+watch(motorcycles, loadAllComponents, { immediate: true })
+
+// --- СОСТОЯНИЕ UI ---
+const activeTab = ref<'planned' | 'history' | 'events'>('events')
+const isLegacyFormOpen = ref(false)
+const editingMaintenance = ref<Maintenance | null>(null)
+const selectedMaintenance = ref<(Maintenance & { motorcycle: Motorcycle }) | null>(null)
+
+const events = ref<MaintenanceEvent[]>([])
+const eventsLoading = ref(false)
+const isEventFormOpen = ref(false)
+const editingEvent = ref<MaintenanceEvent | null>(null)
+const selectedEvent = ref<MaintenanceEvent | null>(null)
+const deletingEvent = ref<MaintenanceEvent | null>(null)
+
+async function loadEvents() {
+  if (!motorcycles.value?.length) return
+  eventsLoading.value = true
+  try {
+    const promises = motorcycles.value.map(m => api.maintenance.events.list(m.id, { per_page: 100 }))
+    const results = await Promise.all(promises)
+    events.value = results
+      .flatMap((res: any) => res.events)
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+  } catch {
+    events.value = []
+  } finally {
+    eventsLoading.value = false
+  }
+}
+
+watch(motorcycles, loadEvents, { immediate: true })
+
+const quickStartMotorcycle = ref<Motorcycle | null>(null)
+
+// --- ФИЛЬТРЫ ---
 const searchQuery = ref('')
-const filterMotorcycleId = ref<string>('all')
+const filterMotorcycleId = ref<number | 'all'>('all')
+const filterBy = ref<'all' | 'date' | 'mileage'>('all')
 const sortAsc = ref(true)
-const editorMotorcycle = ref<Motorcycle | null>(null)
-const editingRecord = ref<MaintenanceRecord | null>(null)
-const completionRecord = ref<MaintenanceRecord | null>(null)
+
+// --- БАЗОВЫЕ ВЫЧИСЛЕНИЯ ---
+const allWorks = computed(() => {
+  if (!motorcycles.value) return []
+  const list: Array<Maintenance & { motorcycle: Motorcycle }> = []
+  for (const moto of motorcycles.value) {
+    for (const m of moto.maintenances || []) {
+      list.push({ ...m, motorcycle: moto })
+    }
+  }
+  return list
+})
+
+const filteredWorks = computed(() => {
+  let list = allWorks.value
+  if (filterMotorcycleId.value !== 'all') {
+    list = list.filter(m => String(m.motorcycle.id) === String(filterMotorcycleId.value))
+  }
+  if (searchQuery.value.trim()) {
+    const q = searchQuery.value.toLowerCase()
+    list = list.filter(m =>
+      m.title.toLowerCase().includes(q) ||
+      (m.description && m.description.toLowerCase().includes(q))
+    )
+  }
+  return list
+})
+
+const filteredEvents = computed(() => {
+  let list = events.value
+  if (filterMotorcycleId.value !== 'all') {
+    list = list.filter(e => String(e.motorcycle_id) === String(filterMotorcycleId.value))
+  }
+  if (searchQuery.value.trim()) {
+    const q = searchQuery.value.toLowerCase()
+    list = list.filter(e =>
+      e.comment?.toLowerCase().includes(q) ||
+      e.works.some(w => w.title?.toLowerCase().includes(q))
+    )
+  }
+  return list
+})
+
+// --- СТАТИСТИКА ---
+const now = new Date()
+const twelveMonthsAgo = new Date()
+twelveMonthsAgo.setFullYear(now.getFullYear() - 1)
+
+const plannedList = computed(() => filteredWorks.value.filter(m => m.status === 'planned'))
+const overdueList = computed(() => {
+  return plannedList.value.filter(m => {
+    if (m.planned_date && new Date(m.planned_date) < now) return true
+    if (m.planned_mileage && m.motorcycle.mileage && m.planned_mileage < m.motorcycle.mileage) return true
+    return false
+  })
+})
+const completedLast12m = computed(() => {
+  return filteredWorks.value.filter(m => {
+    return m.status === 'completed' && m.completed_date && new Date(m.completed_date) >= twelveMonthsAgo
+  })
+})
+const totalCost = computed(() => {
+  const legacyCost = allWorks.value.filter(m => m.status === 'completed' && m.cost).reduce((sum, m) => sum + (m.cost || 0), 0)
+  const eventsCost = filteredEvents.value.reduce((sum, e) => sum + (e.total_cost || 0), 0)
+  return legacyCost + eventsCost
+})
+const costLast12m = computed(() => {
+  const legacyCost = completedLast12m.value.reduce((sum, m) => sum + (m.cost || 0), 0)
+  const eventsCost = filteredEvents.value
+    .filter(e => e.date && new Date(e.date) >= twelveMonthsAgo)
+    .reduce((sum, e) => sum + (e.total_cost || 0), 0)
+  return legacyCost + eventsCost
+})
+
+// --- СПИСКИ ДЛЯ ТАБОВ ---
+const planned = computed(() => {
+  let list = [...plannedList.value]
+  if (filterBy.value === 'date') {
+    list = list.filter(m => !!m.planned_date).sort((a, b) => {
+      const res = (a.planned_date || '').localeCompare(b.planned_date || '')
+      return sortAsc.value ? res : -res
+    })
+  } else if (filterBy.value === 'mileage') {
+    list = list.filter(m => m.planned_mileage != null).sort((a, b) => {
+      const res = (a.planned_mileage || 0) - (b.planned_mileage || 0)
+      return sortAsc.value ? res : -res
+    })
+  } else {
+    list.sort((a, b) => {
+      const dateA = a.planned_date || '9999-12-31'
+      const dateB = b.planned_date || '9999-12-31'
+      if (dateA !== dateB) {
+        const res = dateA.localeCompare(dateB)
+        return sortAsc.value ? res : -res
+      }
+      const milA = a.planned_mileage || 9999999
+      const milB = b.planned_mileage || 9999999
+      const res = milA - milB
+      return sortAsc.value ? res : -res
+    })
+  }
+  return list
+})
+
+const history = computed(() => {
+  return filteredWorks.value
+    .filter(m => m.status === 'completed')
+    .sort((a, b) => {
+      if (a.completed_date && b.completed_date) return b.completed_date.localeCompare(a.completed_date)
+      return b.id - a.id
+    })
+})
+
+const selectedMotorcycle = computed(() => {
+  if (filterMotorcycleId.value === 'all' || !motorcycles.value) return null
+  return motorcycles.value.find(m => String(m.id) === String(filterMotorcycleId.value)) || null
+})
+
+const hasNoWorksForSelected = computed(() => {
+  if (!selectedMotorcycle.value) return false
+  const hasLegacy = allWorks.value.some(m => String(m.motorcycle.id) === String(selectedMotorcycle.value!.id))
+  const hasEvents = events.value.some(e => String(e.motorcycle_id) === String(selectedMotorcycle.value!.id))
+  return !hasLegacy && !hasEvents
+})
+
+// --- ВИДЖЕТЫ ---
+const upcomingMaintenances = computed(() => {
+  return plannedList.value
+    .sort((a, b) => {
+      if (a.planned_date && b.planned_date) return a.planned_date.localeCompare(b.planned_date)
+      if (a.planned_date) return -1
+      if (b.planned_date) return 1
+      return (a.planned_mileage || 0) - (b.planned_mileage || 0)
+    })
+    .slice(0, 3)
+})
+
+// --- ФОРМАТИРОВАНИЕ ---
+const formatDate = (isoStr?: string | null) => {
+  if (!isoStr) return ''
+  return new Date(isoStr).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+const formatMileage = (val?: number | null) => {
+  if (!val) return ''
+  return new Intl.NumberFormat('ru-RU').format(val) + ' км'
+}
+const formatCost = (val?: number | null) => {
+  if (!val) return '0 ₽'
+  return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(val)
+}
+
+function getMotoName(motoId: number) {
+  return motorcycles.value?.find(m => m.id === motoId)?.name || 'Мотоцикл'
+}
+
+// --- ОБРАБОТЧИКИ ---
+function openCreate() {
+  editingMaintenance.value = null
+  isLegacyFormOpen.value = true
+}
+
+function openEdit(m: Maintenance) {
+  selectedMaintenance.value = null
+  editingMaintenance.value = m
+  isLegacyFormOpen.value = true
+}
+
+function openDetails(m: Maintenance & { motorcycle: Motorcycle }) {
+  selectedMaintenance.value = m
+}
+
+const completingMaintenance = ref<Maintenance | null>(null)
+function openComplete(m: Maintenance) {
+  selectedMaintenance.value = null
+  completingMaintenance.value = m
+}
+
+const deletingMaintenance = ref<Maintenance | null>(null)
+function openDelete(m: Maintenance) {
+  selectedMaintenance.value = null
+  deletingMaintenance.value = m
+}
+
+function openQuickStart() {
+  if (selectedMotorcycle.value) quickStartMotorcycle.value = selectedMotorcycle.value
+}
+
+function openEventCreate() {
+  editingEvent.value = null
+  isEventFormOpen.value = true
+}
+function openEventEdit(e: MaintenanceEvent) {
+  selectedEvent.value = null
+  editingEvent.value = e
+  isEventFormOpen.value = true
+}
+function onEventFormDone() {
+  isEventFormOpen.value = false
+  editingEvent.value = null
+  loadEvents()
+  refresh()
+}
+async function confirmDeleteEvent() {
+  if (!deletingEvent.value) return
+  try {
+    await api.maintenance.events.remove(deletingEvent.value.id, deletingEvent.value.motorcycle_id)
+    toast.success('Событие удалено')
+    deletingEvent.value = null
+    loadEvents()
+    refresh()
+  } catch (e: any) {
+    toast.error(e?.message || 'Не удалось удалить событие')
+  }
+}
+
+function onQuickStartDone() { quickStartMotorcycle.value = null; refresh() }
+function onFormDone() { isLegacyFormOpen.value = false; editingMaintenance.value = null; refresh() }
+function onCompleted() { completingMaintenance.value = null; refresh() }
+function onDelete() { deletingMaintenance.value = null; refresh() }
 
 const motoOptions = computed(() => [
   { value: 'all', label: 'Все мотоциклы' },
-  ...(motorcycles.value || []).map(moto => ({ value: String(moto.id), label: moto.name })),
+  ...(motorcycles.value || []).map(m => ({ value: m.id, label: m.name }))
 ])
-const motorcycleById = computed(() => new Map((motorcycles.value || []).map(moto => [moto.id, moto])))
-const visibleRecords = computed(() => {
-  const query = searchQuery.value.trim().toLocaleLowerCase('ru-RU').replace(/\\s+/g, ' ')
-  const selectedMotorcycleId = filterMotorcycleId.value === 'all'
-    ? null
-    : Number(filterMotorcycleId.value)
-
-  return records.value.filter(record => {
-    if (selectedMotorcycleId !== null && record.motorcycle_id !== selectedMotorcycleId) return false
-    if (!query) return true
-
-    const motorcycleName = motorcycleById.value.get(record.motorcycle_id)?.name || ''
-    const searchableText = [
-      record.title,
-      record.comment || '',
-      motorcycleName,
-      ...record.works.flatMap(work => [work.title, work.note || '', work.category || '', work.kind || '']),
-    ].join(' ').toLocaleLowerCase('ru-RU').replace(/\\s+/g, ' ')
-
-    return searchableText.includes(query)
-  })
-})
-const plannedRecords = computed(() => visibleRecords.value
-  .filter(record => record.status === 'planned' || record.status === 'in_progress')
-  .sort((a, b) => {
-    const dateA = a.planned_date || '9999-12-31'
-    const dateB = b.planned_date || '9999-12-31'
-    const result = dateA.localeCompare(dateB) || (a.planned_mileage ?? Number.MAX_SAFE_INTEGER) - (b.planned_mileage ?? Number.MAX_SAFE_INTEGER)
-    return sortAsc.value ? result : -result
-  }))
-const historyRecords = computed(() => visibleRecords.value
-  .filter(record => record.status === 'completed')
-  .sort((a, b) => (b.completed_date || '').localeCompare(a.completed_date || '') || b.id - a.id))
-const activeRecords = computed(() => records.value.filter(record => record.status !== 'cancelled'))
-const allPlannedWorks = computed(() => activeRecords.value
-  .filter(record => record.status !== 'completed')
-  .flatMap(record => record.works.filter(work => work.status !== 'completed').map(work => ({ record, work }))))
-const overdueCount = computed(() => allPlannedWorks.value.filter(({ record, work }) => dueStatus(record, work) === 'overdue').length)
-const completedLast12m = computed(() => records.value.filter(record =>
-  record.status === 'completed' && record.completed_date && record.completed_date >= twelveMonthsAgo.value,
-).length)
-const totalCost = computed(() => records.value
-  .filter(record => record.status === 'completed')
-  .reduce((sum, record) => sum + (record.total_cost || record.works.reduce((workSum, work) => workSum + (work.status === 'completed' ? work.cost || 0 : 0), 0)), 0))
-const costLast12m = computed(() => records.value
-  .filter(record => record.status === 'completed' && record.completed_date && record.completed_date >= twelveMonthsAgo.value)
-  .reduce((sum, record) => sum + (record.total_cost || record.works.reduce((workSum, work) => workSum + (work.status === 'completed' ? work.cost || 0 : 0), 0)), 0))
-const twelveMonthsAgo = computed(() => {
-  const date = new Date()
-  date.setFullYear(date.getFullYear() - 1)
-  return localDateString(date)
-})
-const upcoming = computed(() => [...allPlannedWorks.value]
-  .sort((a, b) => {
-    const dateA = a.work.planned_date || a.record.planned_date || '9999-12-31'
-    const dateB = b.work.planned_date || b.record.planned_date || '9999-12-31'
-    return dateA.localeCompare(dateB)
-      || ((a.work.planned_mileage ?? a.record.planned_mileage ?? Number.MAX_SAFE_INTEGER)
-        - (b.work.planned_mileage ?? b.record.planned_mileage ?? Number.MAX_SAFE_INTEGER))
-  })
-  .slice(0, 3))
-
-function localDateString(date = new Date()) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-function formatDate(value?: string | null) {
-  if (!value) return '—'
-  return new Date(`${value}T00:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-function formatMileage(value?: number | null) {
-  return value == null ? '' : new Intl.NumberFormat('ru-RU').format(value) + ' км'
-}
-function formatCost(value?: number | null) {
-  return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(value || 0)
-}
-function dueStatus(record: MaintenanceRecord, work: MaintenanceRecordWork): 'overdue' | 'soon' | 'normal' {
-  const date = work.schedule_mode === 'custom' && work.planned_date ? work.planned_date : record.planned_date
-  const mileage = work.schedule_mode === 'custom' && work.planned_mileage != null ? work.planned_mileage : record.planned_mileage
-  const today = localDateString()
-  const motoMileage = motorcycleById.value.get(record.motorcycle_id)?.mileage ?? null
-  const dateOverdue = !!date && date <= today
-  const mileageOverdue = mileage != null && motoMileage != null && mileage <= motoMileage
-  if (dateOverdue || mileageOverdue) return 'overdue'
-  const daysLeft = date ? Math.ceil((new Date(`${date}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / 86400000) : null
-  const kmLeft = mileage != null && motoMileage != null ? mileage - motoMileage : null
-  if ((daysLeft != null && daysLeft <= 14) || (kmLeft != null && kmLeft <= 500)) return 'soon'
-  return 'normal'
-}
-function dueLabel(record: MaintenanceRecord, work: MaintenanceRecordWork) {
-  const status = dueStatus(record, work)
-  return status === 'overdue' ? 'Просрочено' : status === 'soon' ? 'Скоро' : ''
-}
-async function loadRecords() {
-  if (!motorcycles.value?.length) { records.value = []; return }
-  recordsLoading.value = true
-  try {
-    const responses = await Promise.all(motorcycles.value.map(moto => api.maintenanceV2.list(moto.id)))
-    records.value = responses.flat().filter(record => record.status !== 'cancelled')
-  } catch (loadError: any) {
-    toast.error(loadError?.data?.message || loadError?.message || 'Не удалось загрузить обслуживание')
-  } finally {
-    recordsLoading.value = false
-  }
-}
-function openCreate() {
-  const moto = filterMotorcycleId.value === 'all'
-    ? motorcycles.value?.[0]
-    : motorcycles.value?.find(item => item.id === Number(filterMotorcycleId.value))
-  if (!moto) return
-  editorMotorcycle.value = moto
-  editingRecord.value = null
-}
-function openEdit(record: MaintenanceRecord) {
-  if (record.status !== 'planned' && record.status !== 'completed') return
-  editorMotorcycle.value = motorcycleById.value.get(record.motorcycle_id) || null
-  editingRecord.value = record
-}
-function closeEditor() { editorMotorcycle.value = null; editingRecord.value = null }
-async function onSaved() {
-  closeEditor()
-  await loadRecords()
-  await refresh()
-}
-function openCompletion(record: MaintenanceRecord) {
-  if (record.status === 'completed' || !record.works.some(work => work.status !== 'completed')) return
-  completionRecord.value = record
-}
-function closeCompletion() { completionRecord.value = null }
-async function onCompleted() {
-  closeCompletion()
-  await loadRecords()
-  await refresh()
-}
-async function cancelRecord(record: MaintenanceRecord) {
-  if (!window.confirm(`Отменить обслуживание «${record.title}»?`)) return
-  try {
-    await api.maintenanceV2.cancel(record.id)
-    toast.success('Обслуживание отменено')
-    await loadRecords()
-  } catch (cancelError: any) {
-    toast.error(cancelError?.data?.message || cancelError?.message || 'Не удалось отменить обслуживание')
-  }
-}
-async function deleteRecord(record: MaintenanceRecord) {
-  if (!window.confirm(`Окончательно удалить обслуживание «${record.title}» и все его работы?`)) return
-  try {
-    await api.maintenanceV2.remove(record.id)
-    toast.success('Обслуживание удалено')
-    await loadRecords()
-  } catch (deleteError: any) {
-    toast.error(deleteError?.data?.message || deleteError?.message || 'Не удалось удалить обслуживание')
-  }
-}
-watch(motorcycles, () => { void loadRecords() }, { immediate: true })
 </script>
 
 <template>
   <div class="center-page">
+    <!-- Заголовок -->
     <header class="page-header">
       <div>
         <h1 class="page-title">Центр обслуживания</h1>
-        <p class="page-subtitle">Планируйте обслуживание и ведите единую историю работ</p>
+        <p class="page-subtitle">Планируйте работы и ведите историю обслуживания</p>
       </div>
-      <BaseButton v-if="motorcycles?.length" variant="primary" @click="openCreate">
-        <template #icon><i class="fa-solid fa-layer-group"></i></template>
-        Новое обслуживание
-      </BaseButton>
+      <div class="header-actions">
+        <BaseButton class="header-action-btn" v-if="motorcycles?.length" variant="primary" @click="openEventCreate">
+          <template #icon><i class="fa-solid fa-layer-group"></i></template>
+          Создать событие
+        </BaseButton>
+        <BaseButton class="header-action-btn" v-if="motorcycles?.length" variant="secondary" @click="openCreate">
+          <template #icon><i class="fa-solid fa-wrench"></i></template>
+          Создать ТО
+        </BaseButton>
+      </div>
     </header>
 
-    <MaintenanceRecordModal
-      v-if="editorMotorcycle"
-      :motorcycle="editorMotorcycle"
-      :record="editingRecord"
-      @close="closeEditor"
-      @saved="onSaved"
+    <!-- LEGACY МОДАЛКИ -->
+    <BaseModal v-if="isLegacyFormOpen" :title="editingMaintenance ? 'Редактировать запись' : 'Новая запись'" @close="isLegacyFormOpen = false">
+      <MaintenanceForm :motorcycles="motorcycles || []" :default-motorcycle-id="motorcycles?.[0]?.id" :initial-data="editingMaintenance" @created="onFormDone" @updated="onFormDone" @cancel="isLegacyFormOpen = false" />
+    </BaseModal>
+
+    <MaintenanceDetailsModal v-if="selectedMaintenance" :maintenance="selectedMaintenance" @close="selectedMaintenance = null" @updated="refresh(); selectedMaintenance = null" @edit="openEdit(selectedMaintenance)" @complete="openComplete(selectedMaintenance)" @delete="openDelete(selectedMaintenance)" />
+    <CompleteMaintenanceModal v-if="completingMaintenance" :maintenance="completingMaintenance" @close="completingMaintenance = null" @completed="onCompleted" />
+    <DeleteMaintenanceModal v-if="deletingMaintenance" :maintenance="deletingMaintenance" @close="deletingMaintenance = null" @deleted="onDelete" />
+    <QuickStartModal v-if="quickStartMotorcycle" :motorcycle="quickStartMotorcycle" @close="quickStartMotorcycle = null" @created="onQuickStartDone" />
+
+    <!-- EVENT МОДАЛКИ -->
+    <BaseModal v-if="isEventFormOpen" :title="editingEvent ? 'Редактировать событие' : 'Новое событие обслуживания'" @close="isEventFormOpen = false">
+      <MaintenanceEventForm
+        :motorcycle-id="editingEvent?.motorcycle_id || (selectedMotorcycle?.id || motorcycles?.[0]?.id || 0)"
+        :current-mileage="motorcycles?.find(m => m.id === (editingEvent?.motorcycle_id || (selectedMotorcycle?.id || motorcycles?.[0]?.id)))?.mileage ?? null"
+        :components="allComponents.filter(c => c.motorcycle_id === (editingEvent?.motorcycle_id || (selectedMotorcycle?.id || motorcycles?.[0]?.id)))"
+        :event="editingEvent"
+        @saved="onEventFormDone"
+        @cancel="isEventFormOpen = false"
+      />
+    </BaseModal>
+
+    <MaintenanceEventDetailsModal
+      v-if="selectedEvent"
+      :event="selectedEvent"
+      @close="selectedEvent = null"
+      @edit="openEventEdit(selectedEvent!)"
+      @delete="deletingEvent = selectedEvent; selectedEvent = null"
     />
 
-    <MaintenanceCompletionModal
-      v-if="completionRecord"
-      :record="completionRecord"
-      :motorcycle="motorcycleById.get(completionRecord.motorcycle_id)!"
-      @close="closeCompletion"
-      @completed="onCompleted"
-    />
+    <BaseModal v-if="deletingEvent" title="Удалить событие?" @close="deletingEvent = null">
+      <p>Вы уверены, что хотите удалить это событие? История работ по компонентам будет пересчитана.</p>
+      <template #footer>
+        <BaseButton variant="ghost" size="sm" @click="deletingEvent = null">Отмена</BaseButton>
+        <BaseButton variant="danger" size="sm" @click="confirmDeleteEvent">Удалить</BaseButton>
+      </template>
+    </BaseModal>
 
-    <div v-if="pending || recordsLoading" class="loading">
+    <!-- Загрузка / Ошибки / Пустой гараж -->
+    <div v-if="pending" class="loading">
       <BaseSkeleton height="80px" rounded />
       <BaseSkeleton height="200px" rounded />
     </div>
     <div v-else-if="error" class="error">
-      <p>Не удалось загрузить гараж.</p>
+      <p>Не удалось загрузить данные.</p>
       <BaseButton @click="refresh()">Повторить</BaseButton>
     </div>
-    <template v-else-if="!motorcycles?.length">
-      <BaseEmptyState title="Гараж пуст" description="Добавьте мотоцикл, чтобы вести историю его обслуживания.">
-        <template #action><BaseButton to="/garage/new" variant="primary">Добавить мотоцикл</BaseButton></template>
+    <template v-else-if="motorcycles?.length === 0">
+      <BaseEmptyState title="Гараж пуст" description="Сначала добавьте мотоцикл, чтобы отслеживать его обслуживание.">
+        <template #action>
+          <BaseButton to="/garage/new" variant="primary">Добавить мотоцикл</BaseButton>
+        </template>
       </BaseEmptyState>
     </template>
+
+    <!-- Основной контент -->
     <template v-else>
+      <!-- Сводка (4 карточки) -->
       <div class="stats-grid">
         <BaseCard padding="md" class="stat-card">
           <div class="stat-icon"><i class="fa-regular fa-calendar"></i></div>
-          <div class="stat-info"><span class="stat-label">В плане</span><span class="stat-value">{{ allPlannedWorks.length }}</span></div>
+          <div class="stat-info">
+            <span class="stat-label">В плане</span>
+            <span class="stat-value">{{ plannedList.length }}</span>
+          </div>
         </BaseCard>
         <BaseCard padding="md" class="stat-card stat-card--danger">
           <div class="stat-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
-          <div class="stat-info"><span class="stat-label">Просрочено</span><span class="stat-value text-danger">{{ overdueCount }}</span></div>
+          <div class="stat-info">
+            <span class="stat-label">Просрочено</span>
+            <span class="stat-value text-danger">{{ overdueList.length }}</span>
+          </div>
         </BaseCard>
         <BaseCard padding="md" class="stat-card">
           <div class="stat-icon"><i class="fa-regular fa-circle-check"></i></div>
-          <div class="stat-info"><span class="stat-label">Выполнено за 12 мес.</span><span class="stat-value">{{ completedLast12m }}</span></div>
+          <div class="stat-info">
+            <span class="stat-label">Выполнено за 12 мес.</span>
+            <span class="stat-value">{{ completedLast12m.length + filteredEvents.filter(e => new Date(e.date) >= twelveMonthsAgo).length }}</span>
+          </div>
         </BaseCard>
         <BaseCard padding="md" class="stat-card">
           <div class="stat-icon"><i class="fa-solid fa-coins"></i></div>
-          <div class="stat-info"><span class="stat-label">Расходы</span><span class="stat-value text-success">{{ formatCost(totalCost) }}</span></div>
+          <div class="stat-info">
+            <span class="stat-label">Расходы</span>
+            <span class="stat-value text-success">{{ formatCost(totalCost) }}</span>
+          </div>
         </BaseCard>
       </div>
 
+      <!-- Сетка: Левая часть (Фильтры + Таблица) и Правая часть (Виджеты) -->
       <div class="main-layout">
+        <!-- ЛЕВАЯ КОЛОНКА -->
         <div class="main-col">
+          <!-- Фильтры -->
           <div class="filters-bar">
             <BaseSelect v-model="filterMotorcycleId" :options="motoOptions" class="filter-select" />
             <div class="search-box">
               <i class="fa-solid fa-magnifying-glass"></i>
-              <input v-model="searchQuery" type="text" placeholder="Поиск по обслуживанию и работам..." class="search-input" />
+              <input v-model="searchQuery" type="text" placeholder="Поиск..." class="search-input" />
             </div>
-            <button v-if="activeTab === 'planned'" class="btn-sort" @click="sortAsc = !sortAsc">
-              <i class="fa-solid fa-arrow-down-up-across-line"></i> {{ sortAsc ? 'По возрастанию' : 'По убыванию' }}
-            </button>
+
+            <!-- Переключатель типа плана -->
+            <BaseSelect
+              v-if="activeTab === 'planned'"
+              v-model="filterBy"
+              :options="[
+                { value: 'all', label: 'Все планы' },
+                { value: 'date', label: 'По дате' },
+                { value: 'mileage', label: 'По пробегу' }
+              ]"
+              class="filter-select"
+              style="max-width: 150px;"
+            />
+
+            <div class="filters-actions">
+              <button class="btn-sort" @click="sortAsc = !sortAsc">
+                <i class="fa-solid fa-arrow-down-up-across-line"></i> {{ sortAsc ? 'По возрастанию' : 'По убыванию' }}
+              </button>
+            </div>
           </div>
 
+          <!-- Баннер быстрого старта -->
+          <div v-if="hasNoWorksForSelected && selectedMotorcycle" class="quick-start-banner">
+            <div class="banner-content">
+              <div class="banner-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+              <div>
+                <h3 class="banner-title">У {{ selectedMotorcycle.name }} пока нет обслуживаний</h3>
+                <p class="banner-text">Сгенерируйте базовый план ТО за 10 секунд на основе вашего стиля езды.</p>
+              </div>
+            </div>
+            <BaseButton variant="primary" @click="openQuickStart" class="banner-btn">Настроить</BaseButton>
+          </div>
+
+          <!-- Табы -->
           <div class="tabs">
+            <button class="tab-btn" :class="{ 'tab-btn--active': activeTab === 'events' }" @click="activeTab = 'events'">
+              События <span v-if="filteredEvents.length" class="badge">{{ filteredEvents.length }}</span>
+            </button>
             <button class="tab-btn" :class="{ 'tab-btn--active': activeTab === 'planned' }" @click="activeTab = 'planned'">
-              План <span v-if="plannedRecords.length" class="badge">{{ plannedRecords.length }}</span>
+              План <span v-if="planned.length" class="badge">{{ planned.length }}</span>
             </button>
             <button class="tab-btn" :class="{ 'tab-btn--active': activeTab === 'history' }" @click="activeTab = 'history'">
-              История <span v-if="historyRecords.length" class="badge">{{ historyRecords.length }}</span>
+              История <span v-if="history.length" class="badge">{{ history.length }}</span>
             </button>
           </div>
 
+          <!-- СПИСОК (Таблица) -->
           <div class="list-container">
-            <div v-if="activeTab === 'planned' && !plannedRecords.length" class="empty-list">Запланированных обслуживаний пока нет.</div>
-            <div v-if="activeTab === 'history' && !historyRecords.length" class="empty-list">История обслуживания пока пуста.</div>
+            <div v-if="activeTab === 'events' && filteredEvents.length === 0" class="empty-list">Событий пока нет.</div>
+            <div v-if="activeTab === 'planned' && planned.length === 0" class="empty-list">Нет запланированных работ.</div>
+            <div v-if="activeTab === 'history' && history.length === 0" class="empty-list">История обслуживания пуста.</div>
 
-            <template v-if="activeTab === 'planned'">
-              <article v-for="record in plannedRecords" :key="record.id" class="record-row">
-                <div class="record-main">
-                  <div class="record-heading">
-                    <span class="moto-badge">{{ motorcycleById.get(record.motorcycle_id)?.name || 'Мотоцикл' }}</span>
-                    <h3>{{ record.title }}</h3>
-                    <span class="status-pill status-planned">{{ record.status === 'in_progress' ? 'В процессе' : 'В плане' }}</span>
-                  </div>
-                  <div class="record-meta">
-                    <span v-if="record.planned_date"><i class="fa-regular fa-calendar"></i> {{ formatDate(record.planned_date) }}</span>
-                    <span v-if="record.planned_mileage != null"><i class="fa-solid fa-gauge-high"></i> {{ formatMileage(record.planned_mileage) }}</span>
-                    <span>{{ record.works.length }} {{ record.works.length === 1 ? 'работа' : 'работ' }}</span>
-                  </div>
-                  <ul class="work-list">
-                    <li v-for="work in record.works" :key="work.id" class="work-row">
-                      <div class="work-info">
-                        <strong>{{ work.title }}</strong>
-                        <small v-if="work.note">{{ work.note }}</small>
-                        <small v-if="work.status !== 'completed' && dueLabel(record, work)" :class="'due-' + dueStatus(record, work)">{{ dueLabel(record, work) }}</small>
-                        <small v-if="work.repeat_enabled" class="repeat-info">Повтор: {{ [work.repeat_interval_km ? 'каждые ' + formatMileage(work.repeat_interval_km) : '', work.repeat_interval_days ? 'каждые ' + work.repeat_interval_days + ' дн.' : ''].filter(Boolean).join(' · ') }}</small>
-                      </div>
-                      <strong class="work-cost">{{ formatCost(work.cost) }}</strong>
-                      <span v-if="work.status === 'completed'" class="done-label"><i class="fa-solid fa-check"></i> Готово</span>
-                    </li>
-                  </ul>
-                  <p v-if="record.comment" class="record-comment">{{ record.comment }}</p>
-                  <BaseButton
-                    v-if="record.status !== 'completed' && record.works.some(work => work.status !== 'completed')"
-                    size="sm" variant="primary"
-                    @click="openCompletion(record)"
-                  >Завершить обслуживание</BaseButton>
+            <!-- СОБЫТИЯ -->
+            <template v-if="activeTab === 'events'">
+              <div v-for="e in filteredEvents" :key="e.id" class="table-row" @click="selectedEvent = e">
+                <div class="row-moto">
+                  <span class="moto-badge">{{ getMotoName(e.motorcycle_id) }}</span>
                 </div>
-                <div class="record-actions">
-                  <button class="action-btn" title="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
-                  <button class="action-btn" title="Отменить" @click="cancelRecord(record)"><i class="fa-solid fa-ban"></i></button>
-                  <button class="action-btn danger" title="Удалить" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
+                <div class="row-title">
+                  <span class="work-title">{{ e.works.map(w => w.title).filter(Boolean).join(' · ') || 'Событие обслуживания' }}</span>
+                  <span v-if="e.comment" class="work-desc">{{ e.comment }}</span>
                 </div>
-              </article>
+                <div class="row-date">
+                  <span class="meta-item"><i class="fa-regular fa-calendar-check"></i> {{ formatDate(e.date) }}</span>
+                  <span v-if="e.mileage" class="meta-item"><i class="fa-solid fa-gauge-high"></i> {{ formatMileage(e.mileage) }}</span>
+                </div>
+                <div class="row-status">
+                  <span class="status-pill status-completed">Событие</span>
+                  <span v-if="e.total_cost" class="work-cost">{{ formatCost(e.total_cost) }}</span>
+                </div>
+                <div class="row-actions">
+                  <button class="action-btn" @click.stop="selectedEvent = e"><i class="fa-solid fa-ellipsis"></i></button>
+                </div>
+              </div>
             </template>
 
-            <template v-else>
-              <article v-for="record in historyRecords" :key="record.id" class="record-row">
-                <div class="record-main">
-                  <div class="record-heading">
-                    <span class="moto-badge">{{ motorcycleById.get(record.motorcycle_id)?.name || 'Мотоцикл' }}</span>
-                    <h3>{{ record.title }}</h3>
-                    <span class="status-pill status-completed">Выполнено</span>
-                  </div>
-                  <div class="record-meta">
-                    <span><i class="fa-regular fa-calendar-check"></i> {{ formatDate(record.completed_date) }}</span>
-                    <span v-if="record.completed_mileage != null"><i class="fa-solid fa-gauge-high"></i> {{ formatMileage(record.completed_mileage) }}</span>
-                    <strong>{{ formatCost(record.total_cost) }}</strong>
-                  </div>
-                  <ul class="work-list">
-                    <li v-for="work in record.works" :key="work.id" class="work-row">
-                      <div class="work-info">
-                        <strong>{{ work.title }}</strong>
-                        <small v-if="work.note">{{ work.note }}</small>
-                        <small v-if="work.completed_mileage != null">{{ formatMileage(work.completed_mileage) }} · {{ formatDate(work.completed_date) }}</small>
-                      </div>
-                      <strong class="work-cost">{{ formatCost(work.cost) }}</strong>
-                    </li>
-                  </ul>
-                  <p v-if="record.comment" class="record-comment">{{ record.comment }}</p>
-                  <p v-if="record.source_record_id" class="repeat-info">Повторное обслуживание</p>
+            <!-- ПЛАНЫ -->
+            <template v-else-if="activeTab === 'planned'">
+              <div v-for="m in planned" :key="`${m.motorcycle.id}-${m.id}`" class="table-row" @click="openDetails(m)">
+                <div class="row-moto">
+                  <span class="moto-badge">{{ m.motorcycle.name }}</span>
                 </div>
-                <div class="record-actions">
-                  <button class="action-btn" title="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
-                  <button class="action-btn danger" title="Удалить" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
+                <div class="row-title">
+                  <span class="work-title">{{ m.title }}</span>
+                  <span v-if="m.description" class="work-desc">{{ m.description }}</span>
                 </div>
-              </article>
+                <div class="row-date">
+                  <span v-if="m.planned_date" class="meta-item"><i class="fa-regular fa-calendar"></i> {{ formatDate(m.planned_date) }}</span>
+                  <span v-if="m.planned_mileage" class="meta-item"><i class="fa-solid fa-gauge-high"></i> {{ formatMileage(m.planned_mileage) }}</span>
+                </div>
+                <div class="row-status">
+                  <span class="status-pill status-planned">В плане</span>
+                </div>
+                <div class="row-actions">
+                  <button class="action-btn" @click.stop="openEdit(m)"><i class="fa-solid fa-pen"></i></button>
+                  <button class="action-btn" @click.stop="openDetails(m)"><i class="fa-solid fa-ellipsis"></i></button>
+                </div>
+              </div>
+            </template>
+
+            <!-- ИСТОРИЯ -->
+            <template v-else-if="activeTab === 'history'">
+              <div v-for="m in history" :key="`${m.motorcycle.id}-${m.id}`" class="table-row" @click="openDetails(m)">
+                <div class="row-moto">
+                  <span class="moto-badge">{{ m.motorcycle.name }}</span>
+                </div>
+                <div class="row-title">
+                  <span class="work-title">{{ m.title }}</span>
+                  <span v-if="m.description" class="work-desc">{{ m.description }}</span>
+                </div>
+                <div class="row-date">
+                  <span v-if="m.completed_date" class="meta-item"><i class="fa-regular fa-calendar-check"></i> {{ formatDate(m.completed_date) }}</span>
+                  <span v-if="m.completed_mileage" class="meta-item"><i class="fa-solid fa-gauge-high"></i> {{ formatMileage(m.completed_mileage) }}</span>
+                </div>
+                <div class="row-status">
+                  <span class="status-pill status-completed">Выполнено</span>
+                  <span v-if="m.cost" class="work-cost">{{ formatCost(m.cost) }}</span>
+                </div>
+                <div class="row-actions">
+                  <button class="action-btn" @click.stop="openEdit(m)"><i class="fa-solid fa-pen"></i></button>
+                  <button class="action-btn" @click.stop="openDetails(m)"><i class="fa-solid fa-ellipsis"></i></button>
+                </div>
+              </div>
             </template>
           </div>
         </div>
 
-        <aside class="side-col">
+        <!-- ПРАВАЯ КОЛОНКА -->
+        <div class="side-col">
+          <!-- Ближайшее обслуживание -->
           <BaseCard padding="md" class="widget-card">
             <h3 class="widget-title"><i class="fa-regular fa-calendar-days"></i> Ближайшее обслуживание</h3>
-            <div v-if="!upcoming.length" class="widget-empty">Нет запланированных работ.</div>
-            <div v-for="item in upcoming" :key="item.record.id + '-' + item.work.id" class="widget-item">
-              <strong>{{ item.work.title }}</strong>
-              <span class="wi-moto">{{ motorcycleById.get(item.record.motorcycle_id)?.name || 'Мотоцикл' }}</span>
-              <span class="wi-date">{{ item.work.planned_date || item.record.planned_date ? formatDate(item.work.planned_date || item.record.planned_date) : formatMileage(item.work.planned_mileage ?? item.record.planned_mileage) }}</span>
+            <div class="widget-list">
+              <div v-if="upcomingMaintenances.length === 0" class="widget-empty">Нет запланированных работ.</div>
+              <div v-for="m in upcomingMaintenances" :key="m.id" class="widget-item">
+                <div class="wi-header">
+                  <span class="wi-title">{{ m.title }}</span>
+                  <span class="wi-date">
+                    {{ m.planned_date ? formatDate(m.planned_date) : (m.planned_mileage ? formatMileage(m.planned_mileage) : '') }}
+                  </span>
+                </div>
+                <div class="wi-moto">{{ m.motorcycle.name }}</div>
+              </div>
             </div>
           </BaseCard>
+
+          <!-- Расходы на обслуживание -->
           <BaseCard padding="md" class="widget-card">
             <h3 class="widget-title"><i class="fa-solid fa-sack-dollar"></i> Расходы на обслуживание</h3>
-            <div class="expense-item"><span>За 12 месяцев</span><strong>{{ formatCost(costLast12m) }}</strong></div>
-            <div class="expense-item"><span>За всё время</span><strong>{{ formatCost(totalCost) }}</strong></div>
+            <div class="expenses-list">
+              <div class="expense-item">
+                <span class="expense-label">За 12 месяцев</span>
+                <span class="expense-value">{{ formatCost(costLast12m) }}</span>
+              </div>
+              <div class="expense-item">
+                <span class="expense-label">За всё время</span>
+                <span class="expense-value">{{ formatCost(totalCost) }}</span>
+              </div>
+            </div>
           </BaseCard>
-        </aside>
+        </div>
       </div>
     </template>
   </div>
@@ -372,64 +588,504 @@ watch(motorcycles, () => { void loadRecords() }, { immediate: true })
 
 <style scoped lang="scss">
 @use '~/assets/styles/breakpoints' as *;
-.center-page { display:flex; flex-direction:column; gap:var(--space-5); }
-.page-header { display:flex; flex-direction:column; gap:var(--space-4); @include sm-up { flex-direction:row; align-items:center; justify-content:space-between; } }
-.page-title { font-size:var(--text-2xl); font-weight:var(--fw-bold); }
-.page-subtitle { margin-top:var(--space-1); color:var(--color-text-secondary); }
-.stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:var(--space-3); }
-.stat-card { display:flex; align-items:center; gap:var(--space-3); }
-.stat-icon { width:40px; height:40px; flex-shrink:0; display:grid; place-items:center; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:18px; }
-.stat-card--danger .stat-icon { color:var(--color-danger); }
-.stat-info { display:flex; flex-direction:column; }
-.stat-label { color:var(--color-text-tertiary); font-size:var(--text-xs); text-transform:uppercase; }
-.stat-value { font-size:var(--text-xl); font-weight:var(--fw-bold); }
-.text-danger { color:var(--color-danger); } .text-success { color:var(--color-success); }
-.main-layout { display:grid; grid-template-columns:1fr; gap:var(--space-5); @include lg-up { grid-template-columns:minmax(0,1fr) 320px; } }
-.main-col,.side-col { display:flex; min-width:0; flex-direction:column; gap:var(--space-4); }
-.filters-bar { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); }
-.filter-select { width:100%; max-width:250px; }
-.search-box { position:relative; flex:1; min-width:200px; }
-.search-box i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--color-text-tertiary); }
-.search-input { width:100%; padding:var(--space-2) var(--space-3) var(--space-2) 36px; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); color:var(--color-text); font-size:var(--text-sm); }
-.btn-sort,.action-btn { display:flex; align-items:center; justify-content:center; gap:var(--space-2); padding:var(--space-2) var(--space-3); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); color:var(--color-text-secondary); cursor:pointer; }
-.tabs { display:flex; gap:var(--space-4); border-bottom:1px solid var(--color-border); }
-.tab-btn { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2) 0; border:0; border-bottom:2px solid transparent; margin-bottom:-1px; background:none; color:var(--color-text-secondary); cursor:pointer; }
-.tab-btn--active { color:var(--color-brand); border-bottom-color:var(--color-brand); }
-.badge { padding:2px 8px; border-radius:var(--radius-full); background:var(--color-surface-secondary); font-size:var(--text-xs); }
-.list-container { display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--color-border); border-radius:var(--radius-md); }
-.empty-list { padding:var(--space-6); text-align:center; color:var(--color-text-secondary); }
-.record-row { display:flex; gap:var(--space-3); justify-content:space-between; padding:var(--space-4); border-bottom:1px solid var(--color-border-light); background:var(--color-surface); }
-.record-row:last-child { border-bottom:0; }
-.record-main { flex:1; min-width:0; }
-.record-heading { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }
-.record-heading h3 { margin:0; font-size:var(--text-base); font-weight:var(--fw-semibold); }
-.moto-badge { padding:4px 10px; border-radius:var(--radius-full); background:var(--color-brand-soft); color:var(--color-brand); font-size:var(--text-xs); font-weight:var(--fw-semibold); }
-.status-pill { padding:2px 8px; border-radius:var(--radius-full); font-size:11px; }
-.status-planned { background:rgba(245,158,11,.15); color:var(--color-warning); }
-.status-completed { background:rgba(34,197,94,.15); color:var(--color-success); }
-.record-meta { display:flex; flex-wrap:wrap; gap:var(--space-3); margin:var(--space-2) 0; color:var(--color-text-secondary); font-size:var(--text-xs); }
-.work-list { list-style:none; margin:0; padding:0; }
-.work-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); padding:var(--space-2) 0; border-top:1px solid var(--color-border-light); }
-.work-info { display:flex; flex:1; min-width:140px; flex-direction:column; gap:3px; }
-.work-info strong { font-size:var(--text-sm); }
-.work-info small { color:var(--color-text-secondary); }
-.work-info .due-overdue { color:var(--color-danger); } .work-info .due-soon { color:var(--color-warning); }
-.repeat-info { color:var(--color-brand); font-size:var(--text-xs); }
-.work-cost { white-space:nowrap; font-size:var(--text-sm); }
-.done-label { color:var(--color-success); font-size:var(--text-sm); }
-.record-comment { margin:var(--space-2) 0 0; color:var(--color-text-secondary); font-size:var(--text-sm); white-space:pre-wrap; }
-.record-actions { display:flex; align-items:flex-start; gap:4px; }
-.action-btn { width:32px; height:32px; padding:0; }
-.action-btn.danger { color:var(--color-danger); }
-.side-col { align-self:start; }
-.widget-card { display:flex; flex-direction:column; gap:var(--space-3); }
-.widget-title { margin:0; font-size:var(--text-base); font-weight:var(--fw-semibold); }
-.widget-title i { margin-right:var(--space-2); color:var(--color-brand); }
-.widget-empty { color:var(--color-text-tertiary); font-size:var(--text-sm); }
-.widget-item { display:flex; flex-direction:column; gap:3px; padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-light); }
-.widget-item:last-child { padding-bottom:0; border-bottom:0; }
-.wi-moto,.wi-date { color:var(--color-text-secondary); font-size:var(--text-xs); }
-.expense-item { display:flex; justify-content:space-between; gap:var(--space-3); font-size:var(--text-sm); }
-.expense-item span { color:var(--color-text-secondary); }
-@media(max-width:600px) { .record-row { flex-direction:column; } .record-actions { justify-content:flex-end; } }
+
+.center-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Заголовок */
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  @include sm-up {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.page-title {
+  font-size: var(--text-2xl);
+  font-weight: var(--fw-bold);
+}
+
+.page-subtitle {
+  font-size: var(--text-base);
+  color: var(--color-text-secondary);
+  margin-top: var(--space-1);
+}
+
+.header-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.header-action-btn {
+  width: 100%;
+}
+
+/* Сводка (4 карточки) */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.stat-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-secondary);
+  color: var(--color-brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.stat-card--danger .stat-icon { color: var(--color-danger); }
+.stat-card--danger { border-color: rgba(239, 68, 68, 0.2); }
+
+.stat-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-label {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+  font-weight: var(--fw-medium);
+}
+
+.stat-value {
+  font-size: var(--text-xl);
+  font-weight: var(--fw-bold);
+}
+.text-danger { color: var(--color-danger); }
+.text-success { color: var(--color-success); }
+
+/* Сетка контента */
+.main-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+
+  @include lg-up {
+    grid-template-columns: 1fr 320px;
+  }
+}
+
+.main-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Фильтры */
+.filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.filter-select {
+  width: 100%;
+  max-width: 250px;
+}
+
+.search-box {
+  position: relative;
+  flex: 1;
+  min-width: 200px;
+
+  i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-text-tertiary);
+  }
+}
+
+.search-input {
+  width: 100%;
+  padding: var(--space-2) var(--space-3) var(--space-2) 36px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+
+  &:focus {
+    outline: none;
+    border-color: var(--color-brand);
+  }
+}
+
+.btn-sort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover {
+    border-color: var(--color-text-tertiary);
+  }
+}
+
+/* Баннер */
+.quick-start-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-brand-soft);
+  border: 1px solid color-mix(in srgb, var(--color-brand) 30%, transparent);
+  border-radius: var(--radius-lg);
+
+  @include sm-up {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+.banner-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.banner-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--color-brand);
+  color: #fff;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+.banner-title {
+  font-size: var(--text-lg);
+  font-weight: var(--fw-semibold);
+  margin-bottom: var(--space-1);
+}
+.banner-text {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Табы */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--color-border);
+  gap: var(--space-4);
+}
+.tab-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  font-size: var(--text-base);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-secondary);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: all var(--transition-fast);
+  background: none;
+  border: none;
+  cursor: pointer;
+
+  &--active {
+    color: var(--color-brand);
+    border-bottom-color: var(--color-brand);
+  }
+}
+.badge {
+  background: var(--color-surface-secondary);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+}
+
+/* Список / Таблица */
+.list-container {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.empty-list {
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.table-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border-light);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: background 0.2s;
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: transparent;
+  }
+
+  &:hover {
+    background: var(--color-surface-secondary);
+
+    .row-actions {
+      opacity: 1;
+    }
+  }
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  @include md-up {
+    grid-template-columns: 180px 1fr 180px 120px 80px;
+    align-items: center;
+    gap: var(--space-4);
+  }
+}
+
+.row-moto {
+  display: flex;
+  align-items: center;
+}
+
+.moto-badge {
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--color-brand);
+  background: var(--color-brand-soft);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.row-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.work-title {
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.work-desc {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-date {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.row-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.status-pill {
+  font-size: 11px;
+  font-weight: var(--fw-medium);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+.status-planned { background: rgba(245, 158, 11, 0.15); color: var(--color-warning); }
+.status-completed { background: rgba(34, 197, 94, 0.15); color: var(--color-success); }
+
+.work-cost {
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--color-text);
+}
+
+.row-actions {
+  display: flex;
+  gap: var(--space-1);
+  justify-content: flex-end;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+
+  @media (max-width: 768px) {
+    opacity: 1;
+    justify-content: flex-start;
+  }
+}
+
+.action-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover {
+    border-color: var(--color-brand);
+    color: var(--color-brand);
+  }
+}
+
+/* Правая колонка (Виджеты) */
+.side-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.widget-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.widget-title {
+  font-size: var(--text-base);
+  font-weight: var(--fw-semibold);
+  margin-bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  i {
+    color: var(--color-brand);
+  }
+}
+
+.widget-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.widget-empty {
+  font-size: var(--text-sm);
+  color: var(--color-text-tertiary);
+}
+
+.widget-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border-light);
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+}
+
+.wi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.wi-title {
+  font-size: var(--text-sm);
+  font-weight: var(--fw-medium);
+  color: var(--color-text);
+}
+
+.wi-date {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.wi-moto {
+  font-size: var(--text-xs);
+  color: var(--color-brand);
+}
+
+.expenses-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.expense-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.expense-label {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.expense-value {
+  font-size: var(--text-base);
+  font-weight: var(--fw-bold);
+  color: var(--color-text);
+}
 </style>

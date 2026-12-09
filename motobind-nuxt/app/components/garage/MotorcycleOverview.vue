@@ -1,63 +1,161 @@
 <script setup lang="ts">
-import type { Motorcycle } from '~/types'
-import type { MaintenanceRecord } from '~/types/maintenance_v2'
+import { computed, onMounted, ref } from 'vue'
+import type { Motorcycle, MotorcycleHealth } from '~/types'
 
-const props = defineProps<{ motorcycle: Motorcycle }>()
-const emit = defineEmits<{ updated: []; 'open-history': [] }>()
+const props = defineProps<{
+  motorcycle: Motorcycle
+}>()
+
+const emit = defineEmits<{ 
+  updated: []; 'open-components': []
+  'open-history': []
+}>()
+
 const api = useApi()
-const records = ref<MaintenanceRecord[]>([])
-const loadingMaintenance = ref(true)
-const currentMileage = computed(() => props.motorcycle.mileage || 0)
-const activeRecords = computed(() => records.value.filter(record => record.status !== 'cancelled'))
-const plannedRecords = computed(() => activeRecords.value.filter(record => record.status !== 'completed'))
-const completedRecords = computed(() => activeRecords.value.filter(record => record.status === 'completed').sort((a,b) => (b.completed_date || '').localeCompare(a.completed_date || '')))
-const today = computed(() => { const d = new Date(); d.setHours(0,0,0,0); return d })
-function effectiveDue(record: MaintenanceRecord, work: MaintenanceRecord['works'][number]) {
-  return {
-    date: work.schedule_mode === 'custom' && work.planned_date ? work.planned_date : record.planned_date,
-    mileage: work.schedule_mode === 'custom' && work.planned_mileage != null ? work.planned_mileage : record.planned_mileage,
+const mediaUrl = useMediaUrl()
+
+const health = ref<MotorcycleHealth | null>(null)
+const healthLoading = ref(false)
+
+async function loadHealth() {
+  if (!props.motorcycle?.id) return
+  healthLoading.value = true
+  try {
+    health.value = await api.motorcycle.health(props.motorcycle.id)
+  } catch {
+    health.value = null
+  } finally {
+    healthLoading.value = false
   }
 }
-const plannedWorkItems = computed(() => plannedRecords.value.flatMap(record => record.works.filter(work => work.status !== 'completed').map(work => ({ record, work, due: effectiveDue(record, work) }))))
-const overdueCount = computed(() => plannedWorkItems.value.filter(({due}) => (due.date && new Date(due.date + 'T00:00:00') <= today.value) || (due.mileage != null && due.mileage < currentMileage.value)).length)
-const upcomingCount = computed(() => plannedWorkItems.value.filter(({due}) => {
-  const days = due.date ? Math.ceil((new Date(due.date + 'T00:00:00').getTime() - today.value.getTime()) / 86400000) : null
-  const km = due.mileage != null ? due.mileage - currentMileage.value : null
-  return (days != null && days > 0 && days <= 14) || (km != null && km > 0 && km <= 500)
-}).length)
-const yearSpend = computed(() => completedRecords.value.filter(record => (record.completed_date || '').startsWith(String(new Date().getFullYear()))).reduce((sum, record) => sum + (record.total_cost || 0), 0))
-const nextMaintenance = computed(() => plannedWorkItems.value.map(item => ({...item, dateTime: item.due.date ? new Date(item.due.date + 'T00:00:00').getTime() : Number.MAX_SAFE_INTEGER, mileageLeft: item.due.mileage != null ? item.due.mileage - currentMileage.value : Number.MAX_SAFE_INTEGER})).sort((a,b) => a.dateTime - b.dateTime || a.mileageLeft - b.mileageLeft)[0] || null)
-const formatNumber = (value: number) => new Intl.NumberFormat('ru-RU').format(value)
-const formatDate = (value?: string | null) => value ? new Date(value + 'T00:00:00').toLocaleDateString('ru-RU') : '—'
-const nextMaintenanceText = computed(() => {
-  const item = nextMaintenance.value
-  if (!item) return 'Нет планов'
-  if (item.due.date && new Date(item.due.date + 'T00:00:00') <= today.value) return 'Срок прошёл'
-  if (item.due.mileage != null && item.mileageLeft < 0) return `Просрочено на ${formatNumber(Math.abs(item.mileageLeft))} км`
-  if (item.due.date) return formatDate(item.due.date)
-  if (item.due.mileage != null) return `Через ${formatNumber(Math.max(0,item.mileageLeft))} км`
-  return item.work.title
+
+onMounted(loadHealth)
+
+const currentMileage = computed(() => props.motorcycle.mileage || 0)
+
+const plannedMaintenances = computed(() => {
+  return (props.motorcycle.maintenances || [])
+    .filter(m => m.status === 'planned')
+    .sort((a, b) => {
+      if (a.planned_mileage && b.planned_mileage) return a.planned_mileage - b.planned_mileage
+      return 0
+    })
 })
-async function loadMaintenance() {
-  loadingMaintenance.value = true
-  try { records.value = await api.maintenanceV2.list(props.motorcycle.id) }
-  catch { records.value = [] }
-  finally { loadingMaintenance.value = false }
+
+const nextMaintenance = computed(() => {
+  const withMileage = plannedMaintenances.value.filter(m => m.planned_mileage != null)
+  if (withMileage.length === 0) return null
+
+  const withRemaining = withMileage
+    .map(m => ({
+      maintenance: m,
+      remaining: (m.planned_mileage || 0) - currentMileage.value,
+    }))
+    .filter(item => item.remaining > 0)
+    .sort((a, b) => a.remaining - b.remaining)
+
+  if (withRemaining.length > 0) {
+    return { maintenance: withRemaining[0].maintenance, remaining: withRemaining[0].remaining }
+  }
+
+  const overdue = withMileage
+    .map(m => ({
+      maintenance: m,
+      remaining: (m.planned_mileage || 0) - currentMileage.value,
+    }))
+    .sort((a, b) => b.remaining - a.remaining)
+
+  if (overdue.length > 0) {
+    return { maintenance: overdue[0].maintenance, remaining: overdue[0].remaining, isOverdue: true }
+  }
+
+  return null
+})
+
+const lastMaintenance = computed(() => {
+  const completed = (props.motorcycle.maintenances || [])
+    .filter(m => m.status === 'completed')
+    .sort((a, b) => {
+      if (a.completed_mileage && b.completed_mileage) return b.completed_mileage - a.completed_mileage
+      return 0
+    })
+  return completed.length > 0 ? completed[0] : null
+})
+
+const maintenanceStats = computed(() => {
+  const all = props.motorcycle.maintenances || []
+  const completed = all.filter(m => m.status === 'completed').length
+  const total = all.length
+  const percent = total > 0 ? Math.round((completed / total) * 100) : 0
+  return { completed, total, percent }
+})
+
+const formatNumber = (val: number) => {
+  return new Intl.NumberFormat('ru-RU').format(val)
 }
-onMounted(loadMaintenance)
-watch(() => props.motorcycle.id, loadMaintenance)
+
+const nextMaintenanceText = computed(() => {
+  const data = nextMaintenance.value
+  if (!data) return '—'
+  if (data.isOverdue) {
+    return `просрочено на ${formatNumber(Math.abs(data.remaining))} км`
+  }
+  return `через ${formatNumber(data.remaining)} км`
+})
+
+const lastMaintenanceText = computed(() => {
+  const m = lastMaintenance.value
+  if (!m) return '—'
+  if (m.completed_mileage) return `${formatNumber(m.completed_mileage)} км`
+  if (m.completed_date) return new Date(m.completed_date).toLocaleDateString('ru-RU')
+  return '—'
+})
 </script>
 
 <template>
   <div class="overview">
+    <!-- Здоровье мотоцикла -->
+    <MotorcycleHealthCard
+      :health="health"
+      :loading="healthLoading"
+      @open-components="emit('open-components')"
+    />
+
+    <!-- Статистика + Виджет пробега -->
     <div class="dashboard-top">
       <div class="stats-grid">
-        <BaseCard padding="md" class="stat-card"><i class="fa-solid fa-calendar-check stat-icon"></i><div><span class="stat-label">Ближайшая работа</span><span class="stat-value">{{ loadingMaintenance ? '…' : nextMaintenanceText }}</span></div></BaseCard>
-        <BaseCard padding="md" class="stat-card"><i class="fa-solid fa-triangle-exclamation stat-icon"></i><div><span class="stat-label">Просрочено</span><span class="stat-value">{{ loadingMaintenance ? '…' : overdueCount }}</span><span class="stat-hint">работ</span></div></BaseCard>
-        <BaseCard padding="md" class="stat-card"><i class="fa-solid fa-clock stat-icon"></i><div><span class="stat-label">Скоро предстоит</span><span class="stat-value">{{ loadingMaintenance ? '…' : upcomingCount }}</span><span class="stat-hint">за 14 дней или 500 км</span></div></BaseCard>
-        <BaseCard padding="md" class="stat-card"><i class="fa-solid fa-wallet stat-icon"></i><div><span class="stat-label">Расходы за год</span><span class="stat-value">{{ loadingMaintenance ? '…' : `${formatNumber(yearSpend)} ₽` }}</span></div></BaseCard>
+        <BaseCard padding="md" class="stat-card">
+          <i class="fa-solid fa-calendar stat-icon"></i>
+          <div>
+            <span class="stat-label">Следующее ТО</span>
+            <span class="stat-value">{{ nextMaintenanceText }}</span>
+          </div>
+        </BaseCard>
+        <BaseCard padding="md" class="stat-card">
+          <i class="fa-solid fa-wrench stat-icon"></i>
+          <div>
+            <span class="stat-label">Последнее ТО</span>
+            <span class="stat-value">{{ lastMaintenanceText }}</span>
+          </div>
+        </BaseCard>
+        <BaseCard padding="md" class="stat-card">
+          <div class="progress-wrap">
+            <span class="stat-label">Состояние обслуживания</span>
+            <span class="stat-value">{{ maintenanceStats.completed }} из {{ maintenanceStats.total }} задач</span>
+            <div class="progress-bar">
+              <div class="progress-fill" :style="{ width: `${maintenanceStats.percent}%` }" />
+            </div>
+          </div>
+        </BaseCard>
       </div>
-      <MileageWidget :motorcycle-id="motorcycle.id" :current-mileage="currentMileage" :last-updated="motorcycle.mileage_updated_at" @updated="emit('updated')" />
+
+      <!-- Новый блок пробега -->
+      <MileageWidget
+        :motorcycle-id="motorcycle.id"
+        :current-mileage="currentMileage"
+        :last-updated="motorcycle.mileage_updated_at"
+        @updated="emit('updated'); loadHealth()"
+      />
     </div>
 
     <!-- Ближайшие работы -->
@@ -71,13 +169,13 @@ watch(() => props.motorcycle.id, loadMaintenance)
           Все задачи →
         </BaseButton>
       </div>
-      <div v-if="!plannedRecords.length" class="empty">Нет запланированных работ.</div>
+      <div v-if="plannedMaintenances.length === 0" class="empty">Нет запланированных работ.</div>
       <ul v-else class="work-list">
-        <li v-for="record in plannedRecords" :key="record.id" class="work-item">
-          <span class="work-title">{{ record.title }}</span>
+        <li v-for="m in plannedMaintenances" :key="m.id" class="work-item">
+          <span class="work-title">{{ m.title }}</span>
           <div class="work-meta">
-            <p v-if="record.planned_date" class="work-date">{{ formatDate(record.planned_date) }}</p>
-            <p v-if="record.planned_mileage != null" class="work-mileage">{{ formatNumber(record.planned_mileage) }} км</p>
+            <p v-if="m.planned_date" class="work-date">{{ m.planned_date ? new Date(m.planned_date).toLocaleDateString('ru-RU') : '' }}</p>
+            <p v-if="m.planned_mileage" class="work-mileage">{{ m.planned_mileage ? `${formatNumber(m.planned_mileage)} км` : '' }}</p>
           </div>
         </li>
       </ul>
@@ -107,14 +205,14 @@ watch(() => props.motorcycle.id, loadMaintenance)
           Все задачи →
         </BaseButton>
       </div>
-      <div v-if="!completedRecords.length" class="empty">
+      <div v-if="!motorcycle.maintenances || motorcycle.maintenances.filter(m => m.status === 'completed').length === 0" class="empty">
         Нет выполненных работ.
       </div>
       <ul v-else class="history-list">
-        <li v-for="m in completedRecords.slice(0, 3)" :key="m.id" class="history-item">
+        <li v-for="m in (motorcycle.maintenances || []).filter(m => m.status === 'completed').slice(0, 3)" :key="m.id" class="history-item">
           <div class="history-title">{{ m.title }}</div>
           <div class="history-meta">
-            <span>{{ formatDate(m.completed_date) }}</span>
+            <span>{{ m.completed_date ? new Date(m.completed_date).toLocaleDateString('ru-RU') : '' }}</span>
             <span v-if="m.completed_mileage">{{ formatNumber(m.completed_mileage) }} км</span>
           </div>
         </li>
@@ -153,7 +251,7 @@ watch(() => props.motorcycle.id, loadMaintenance)
   align-content: start;
 
   @include sm-up {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
   }
 }
 
@@ -174,8 +272,6 @@ watch(() => props.motorcycle.id, loadMaintenance)
   color: var(--color-text-tertiary);
   text-transform: uppercase;
 }
-
-.stat-hint { display:block; margin-top:2px; color:var(--color-text-tertiary); font-size:var(--text-xs); }
 
 .stat-value {
   display: block;

@@ -5,7 +5,7 @@ const auth = useAuthStore()
 <template>
   <div class="default-layout">
     <!-- Для авторизованных: рабочий хедер и сайдбар -->
-    <template v-if="auth.isAuthenticated || auth.status === 'unavailable' || auth.status === 'idle' || auth.status === 'loading'">
+    <template v-if="auth.isAuthenticated">
       <AppHeader />
       <div class="layout-body">
         <AppSidebar class="desktop-sidebar" />

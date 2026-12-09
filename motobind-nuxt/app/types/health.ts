@@ -11,9 +11,6 @@ export interface ComponentHealthItem {
   template_key: string | null
   condition_rating: string | null
   is_safety: boolean
-  is_planned: boolean
-  planned_date: string | null
-  planned_mileage: number | null
   status: ComponentHealthStatus
   remaining_km: number | null
   remaining_days: number | null
@@ -39,7 +36,6 @@ export interface MotorcycleHealth {
     overdue: number
     unknown: number
     safety_attention: number
-    planned: number
   }
   safety_attention: ComponentHealthItem[]
   attention: ComponentHealthItem[]

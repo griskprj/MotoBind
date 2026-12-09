@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { Maintenance, MaintenanceEvent, Motorcycle, MotorcycleComponent, MaintenanceHistoryItem } from '~/types'
+import type { Maintenance, MaintenanceEvent, Motorcycle, MotorcycleComponent } from '~/types'
 
 const props = defineProps<{ motorcycle: Motorcycle }>()
 const emit = defineEmits<{ updated: [] }>()
@@ -10,7 +10,6 @@ const toast = useToast()
 
 const activeTab = ref<'planned' | 'history'>('history')
 
-const showCompletedRecordForm = ref(false)
 // LEGACY
 const editingMaintenance = ref<Maintenance | null>(null)
 const selectedMaintenance = ref<Maintenance | null>(null)
@@ -31,9 +30,9 @@ function openEdit(m: Maintenance) { selectedMaintenance.value = null; editingMai
 function openDetails(m: Maintenance) { selectedMaintenance.value = m }
 function openComplete(m: Maintenance) { selectedMaintenance.value = null; completingMaintenance.value = m }
 function openDelete(m: Maintenance) { selectedMaintenance.value = null; deletingMaintenance.value = m }
-function onFormDone() { editingMaintenance.value = null; loadHistory(); emit('updated') }
-function onCompleted() { completingMaintenance.value = null; loadHistory(); emit('updated') }
-function onDeleteDone() { deletingMaintenance.value = null; loadHistory(); emit('updated') }
+function onFormDone() { editingMaintenance.value = null; emit('updated') }
+function onCompleted() { completingMaintenance.value = null; emit('updated') }
+function onDeleteDone() { deletingMaintenance.value = null; emit('updated') }
 
 // EVENTS
 const events = ref<MaintenanceEvent[]>([])
@@ -69,14 +68,11 @@ async function loadComponents() {
 onMounted(() => {
   loadEvents()
   loadComponents()
-  loadHistory()
 })
-
-function openCompletedRecordCreate() { showCompletedRecordForm.value = true }
 
 function openEventCreate() { editingEvent.value = null; isEventFormOpen.value = true }
 function openEventEdit(e: MaintenanceEvent) { selectedEvent.value = null; editingEvent.value = e; isEventFormOpen.value = true }
-function onEventFormDone() { isEventFormOpen.value = false; editingEvent.value = null; loadEvents(); loadHistory(); emit('updated') }
+function onEventFormDone() { isEventFormOpen.value = false; editingEvent.value = null; loadEvents(); emit('updated') }
 async function confirmDeleteEvent() {
   if (!deletingEvent.value) return
   try {
@@ -84,72 +80,82 @@ async function confirmDeleteEvent() {
     toast.success('Событие удалено')
     deletingEvent.value = null
     loadEvents()
-    loadHistory()
     emit('updated')
   } catch (e: any) {
     toast.error(e?.message || 'Не удалось удалить событие')
   }
 }
 
-// ЕДИНАЯ ИСТОРИЯ: новые записи, старые события и legacy-ТО агрегируются backend.
-const historyItems = ref<MaintenanceHistoryItem[]>([])
-const historyLoading = ref(false)
-const selectedHistoryItem = ref<MaintenanceHistoryItem | null>(null)
+// ОБЪЕДИНЕННЫЙ ТАЙМЛАЙН
+type TimelineItem =
+  | { source: 'legacy'; date: string; item: Maintenance }
+  | { source: 'event'; date: string; item: MaintenanceEvent }
 
-async function loadHistory() {
-  historyLoading.value = true
-  try {
-    const response = await api.maintenanceV2.history(props.motorcycle.id)
-    historyItems.value = response.items || []
-  } catch (error) {
-    console.error('Не удалось загрузить историю мотоцикла', error)
-    historyItems.value = []
-    toast.error('Не удалось загрузить историю мотоцикла')
-  } finally {
-    historyLoading.value = false
-  }
-}
+const combinedHistory = computed<TimelineItem[]>(() => {
+  const legacy: TimelineItem[] = (props.motorcycle.maintenances || [])
+    .filter((m) => m.status === 'completed')
+    .map((m) => ({ source: 'legacy', date: m.completed_date || m.created_at?.slice(0, 10) || '', item: m }))
+  const ev: TimelineItem[] = events.value.map((e) => ({ source: 'event', date: e.date, item: e }))
+  return [...legacy, ...ev].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+})
 
-// Старые события загружаются отдельно только для совместимости с их редактором.
-const combinedHistory = computed(() => historyItems.value)
-
-const groupedHistory = computed<Record<string, MaintenanceHistoryItem[]>>(() => {
-  const groups: Record<string, MaintenanceHistoryItem[]> = {}
-  for (const item of combinedHistory.value) {
-    const year = item.date ? new Date(item.date + 'T12:00:00').getFullYear().toString() : 'Без даты'
+const groupedHistory = computed<Record<string, TimelineItem[]>>(() => {
+  const groups: Record<string, TimelineItem[]> = {}
+  for (const it of combinedHistory.value) {
+    const year = it.date ? new Date(it.date).getFullYear().toString() : 'Без даты'
     if (!groups[year]) groups[year] = []
-    groups[year].push(item)
+    groups[year].push(it)
   }
   return groups
 })
 
-function onTimelineItemClick(entry: MaintenanceHistoryItem) {
-  if (entry.source === 'event') {
-    selectedEvent.value = events.value.find(event => event.id === entry.source_id) || null
-    return
+function onTimelineItemClick(entry: TimelineItem) {
+  if (entry.source === 'legacy') openDetails(entry.item)
+  else selectedEvent.value = entry.item
+}
+
+// СТАТИСТИКА
+function timelineCost(it: TimelineItem): number {
+  if (it.source === 'legacy') return it.item.cost || 0
+  return it.item.total_cost || 0
+}
+
+function timelineMileage(it: TimelineItem): number | null {
+  if (it.source === 'legacy') return it.item.completed_mileage ?? null
+  return it.item.mileage ?? null
+}
+
+const stats = computed(() => {
+  let totalCost = 0
+  let totalEvents = 0
+  let lastMileage: number | null = null
+
+  for (const m of props.motorcycle.maintenances || []) {
+    if (m.status === 'completed' && m.cost) {
+      totalCost += m.cost
+    }
   }
-  if (entry.source === 'legacy') {
-    const maintenance = (props.motorcycle.maintenances || []).find(item => item.id === entry.source_id)
-    if (maintenance) openDetails(maintenance)
-    return
+
+  for (const e of events.value) {
+    totalCost += e.total_cost || 0
   }
-  selectedHistoryItem.value = entry
-}
 
-function timelineCost(item: MaintenanceHistoryItem): number {
-  return item.total_cost || 0
-}
+  totalEvents = combinedHistory.value.length
 
-function timelineMileage(item: MaintenanceHistoryItem): number | null {
-  return item.mileage ?? null
-}
+  for (const it of combinedHistory.value) {
+    const mil = timelineMileage(it)
+    if (mil != null) {
+      lastMileage = mil
+      break
+    }
+  }
 
-// Сводка считается по тому же нормализованному набору, что и лента — без двойного подсчёта.
-const stats = computed(() => ({
-  totalCost: combinedHistory.value.reduce((sum, item) => sum + timelineCost(item), 0),
-  totalEvents: combinedHistory.value.length,
-  currentMileage: props.motorcycle.mileage || combinedHistory.value.find(item => item.mileage != null)?.mileage || 0,
-}))
+  return {
+    totalCost,
+    totalEvents,
+    currentMileage: props.motorcycle.mileage || lastMileage || 0,
+  }
+})
 
 const costChartData = computed(() => {
   const monthsData: { label: string; value: number }[] = []
@@ -165,7 +171,7 @@ const costChartData = computed(() => {
     if (!it.date) continue
     const cost = timelineCost(it)
     if (!cost) continue
-    const d = new Date(it.date + 'T12:00:00')
+    const d = new Date(it.date)
     const label = d.toLocaleString('ru-RU', { month: 'short' })
     const monthObj = monthsData.find((m) => m.label === label)
     if (monthObj) monthObj.value += cost
@@ -175,19 +181,18 @@ const costChartData = computed(() => {
 })
 
 function formatDate(dateStr?: string | null) {
-  if (!dateStr) return 'Без даты'
-  const [year, month, day] = dateStr.slice(0, 10).split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
+  if (!dateStr) return ''
+  return new Date(dateStr).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-function historySubtitle(item: MaintenanceHistoryItem) {
-  const works = item.works.length
-  const label = works === 1 ? '1 работа' : `${works} работ`
-  return item.comment || label
+function eventTitle(e: MaintenanceEvent): string {
+  const titles = e.works.map((w) => w.title).filter((t): t is string => !!t)
+  return titles.length ? titles.join(' · ') : 'Событие обслуживания'
 }
 
-function historySourceLabel(source: MaintenanceHistoryItem['source']) {
-  return ({ record: 'обслуживание', event: 'событие', legacy: 'старая запись' })[source]
+function eventSubtitle(e: MaintenanceEvent): string {
+  if (e.comment) return e.comment
+  return `${e.works.length} работ`
 }
 </script>
 
@@ -201,9 +206,9 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
           <p class="m-subtitle">Все события: обслуживание, ремонты, замены</p>
         </div>
       </div>
-      <BaseButton variant="primary" @click="openCompletedRecordCreate">
+      <BaseButton variant="primary" @click="openEventCreate">
         <template #icon><i class="fa-solid fa-plus"></i></template>
-        Добавить обслуживание
+        Создать событие
       </BaseButton>
     </div>
 
@@ -216,33 +221,9 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
     <BaseModal v-if="editingMaintenance" title="Редактировать запись" @close="editingMaintenance = null">
       <MaintenanceForm :motorcycles="[motorcycle]" :default-motorcycle-id="motorcycle.id" :initial-data="editingMaintenance" @updated="onFormDone" @cancel="editingMaintenance = null" />
     </BaseModal>
-    <MaintenanceDetailsModal v-if="selectedMaintenance" :maintenance="{ ...selectedMaintenance, motorcycle: motorcycle }" @close="selectedMaintenance = null" @updated="loadHistory(); emit('updated'); selectedMaintenance = null" @edit="openEdit(selectedMaintenance!)" @complete="openComplete(selectedMaintenance!)" @delete="openDelete(selectedMaintenance!)" />
+    <MaintenanceDetailsModal v-if="selectedMaintenance" :maintenance="{ ...selectedMaintenance, motorcycle: motorcycle }" @close="selectedMaintenance = null" @updated="emit('updated'); selectedMaintenance = null" @edit="openEdit(selectedMaintenance!)" @complete="openComplete(selectedMaintenance!)" @delete="openDelete(selectedMaintenance!)" />
     <CompleteMaintenanceModal v-if="completingMaintenance" :maintenance="completingMaintenance" @close="completingMaintenance = null" @completed="onCompleted" />
     <DeleteMaintenanceModal v-if="deletingMaintenance" :maintenance="deletingMaintenance" @close="deletingMaintenance = null" @deleted="onDeleteDone" />
-
-    <BaseModal v-if="selectedHistoryItem" :title="selectedHistoryItem.title" @close="selectedHistoryItem = null">
-      <div class="history-details">
-        <div class="history-detail-meta">
-          <span>{{ formatDate(selectedHistoryItem.date) }}</span>
-          <span v-if="selectedHistoryItem.mileage != null">{{ selectedHistoryItem.mileage.toLocaleString('ru-RU') }} км</span>
-          <strong>{{ selectedHistoryItem.total_cost.toLocaleString('ru-RU') }} ₽</strong>
-        </div>
-        <p v-if="selectedHistoryItem.comment" class="history-detail-comment">{{ selectedHistoryItem.comment }}</p>
-        <h4>Выполненные работы</h4>
-        <div v-for="work in selectedHistoryItem.works" :key="work.id" class="history-detail-work">
-          <div><strong>{{ work.title }}</strong><small v-if="work.note">{{ work.note }}</small></div>
-          <span>{{ work.cost.toLocaleString('ru-RU') }} ₽</span>
-        </div>
-      </div>
-    </BaseModal>
-
-    <MaintenanceRecordModal
-      v-if="showCompletedRecordForm"
-      :motorcycle="motorcycle"
-      :components="components"
-      @close="showCompletedRecordForm = false"
-      @saved="showCompletedRecordForm = false; loadHistory(); emit('updated')"
-    />
 
     <!-- EVENT МОДАЛКИ -->
     <MaintenanceEventDetailsModal v-if="selectedEvent" :event="selectedEvent" @close="selectedEvent = null" @edit="openEventEdit(selectedEvent!)" @delete="deletingEvent = selectedEvent; selectedEvent = null" />
@@ -277,44 +258,40 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
         </div>
 
         <div v-else class="m-content">
-          <div v-if="historyLoading" class="m-empty"><p>Загрузка истории…</p></div>
+          <div v-if="eventsLoading" class="m-empty"><p>Загрузка истории…</p></div>
           <div v-else-if="combinedHistory.length === 0" class="m-empty"><p>История обслуживания пуста.</p></div>
           <div v-else class="timeline">
             <div v-for="(items, year) in groupedHistory" :key="year" class="timeline-year-group">
               <div class="timeline-year"><span>{{ year }}</span></div>
               <div class="timeline-items">
-                <button
-                  v-for="entry in items"
-                  :key="entry.id"
-                  type="button"
-                  class="timeline-item timeline-item--button"
-                  @click="onTimelineItemClick(entry)"
-                >
+                <div v-for="entry in items" :key="`${entry.source}-${entry.item.id}`" class="timeline-item" @click="onTimelineItemClick(entry)">
                   <div class="timeline-marker" :class="{ 'timeline-marker--event': entry.source === 'event' }"></div>
                   <div class="timeline-card">
                     <div class="tc-header">
                       <span class="tc-date">
                         {{ formatDate(entry.date) }}
-                        <BaseBadge variant="neutral" size="sm">{{ historySourceLabel(entry.source) }}</BaseBadge>
+                        <BaseBadge v-if="entry.source === 'event'" variant="neutral" size="sm">событие</BaseBadge>
                       </span>
                       <span class="tc-mileage">
-                        {{ entry.mileage != null ? `${entry.mileage.toLocaleString('ru-RU')} км` : '' }}
+                        <template v-if="entry.source === 'legacy'">{{ entry.item.completed_mileage ? `${entry.item.completed_mileage.toLocaleString('ru-RU')} км` : '' }}</template>
+                        <template v-else>{{ entry.item.mileage ? `${entry.item.mileage.toLocaleString('ru-RU')} км` : '' }}</template>
                       </span>
                     </div>
                     <div class="tc-body">
                       <div class="tc-icon"><i class="fa-solid fa-wrench"></i></div>
                       <div class="tc-info">
-                        <h4 class="tc-title">{{ entry.title }}</h4>
-                        <p class="tc-desc">{{ historySubtitle(entry) }}</p>
+                        <template v-if="entry.source === 'legacy'">
+                          <h4 class="tc-title">{{ entry.item.title }}</h4>
+                          <p class="tc-desc">{{ entry.item.description || entry.item.category }}</p>
+                        </template>
+                        <template v-else>
+                          <h4 class="tc-title">{{ eventTitle(entry.item) }}</h4>
+                          <p class="tc-desc">{{ eventSubtitle(entry.item) }}</p>
+                        </template>
                       </div>
-                      <strong class="tc-cost">{{ entry.total_cost.toLocaleString('ru-RU') }} ₽</strong>
-                    </div>
-                    <div class="tc-works">
-                      <span v-for="work in entry.works.slice(0, 3)" :key="work.id">{{ work.title }}</span>
-                      <span v-if="entry.works.length > 3">+{{ entry.works.length - 3 }} ещё</span>
                     </div>
                   </div>
-                </button>
+                </div>
               </div>
             </div>
           </div>
@@ -394,7 +371,6 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
 .timeline-items { display: flex; flex-direction: column; gap: var(--space-3); position: relative; padding-left: var(--space-4); }
 .timeline-items::before { content: ''; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; background: var(--color-border); }
 .timeline-item { position: relative; cursor: pointer; }
-.timeline-item--button { display:block; width:100%; padding:0; border:0; text-align:left; color:inherit; background:transparent; font:inherit; }
 .timeline-marker { position: absolute; left: -19px; top: 20px; width: 12px; height: 12px; border-radius: 50%; background: var(--color-brand); border: 3px solid var(--color-surface); box-shadow: 0 0 0 2px var(--color-border); z-index: 1; }
 .timeline-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); transition: border-color 0.2s, background 0.2s; }
 .timeline-card:hover { border-color: rgba(112, 0, 255, 0.4); background: var(--color-surface-secondary); }
@@ -403,15 +379,6 @@ function historySourceLabel(source: MaintenanceHistoryItem['source']) {
 .tc-body { display: flex; align-items: flex-start; gap: var(--space-3); }
 .tc-icon { width: 32px; height: 32px; border-radius: var(--radius-md); background: rgba(112, 0, 255, 0.1); color: var(--color-brand); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .tc-info { flex: 1; min-width: 0; }
-.tc-cost { white-space:nowrap; font-size:var(--text-sm); }
-.tc-works { display:flex; flex-wrap:wrap; gap:6px; margin:var(--space-3) 0 0 44px; }
-.tc-works span { padding:3px 8px; border-radius:var(--radius-full); background:var(--color-surface-secondary); color:var(--color-text-secondary); font-size:var(--text-xs); }
-.history-details { display:flex; flex-direction:column; gap:var(--space-3); }
-.history-detail-meta { display:flex; flex-wrap:wrap; gap:var(--space-3); color:var(--color-text-secondary); }
-.history-detail-meta strong { margin-left:auto; color:var(--color-text); }
-.history-detail-work { display:flex; justify-content:space-between; gap:var(--space-3); padding:var(--space-3) 0; border-top:1px solid var(--color-border); }
-.history-detail-work small { display:block; margin-top:3px; color:var(--color-text-secondary); }
-.history-detail-comment { color:var(--color-text-secondary); }
 .tc-title { font-size: var(--text-sm); font-weight: var(--fw-semibold); margin-bottom: 2px; word-break: break-word; }
 .tc-desc { font-size: var(--text-xs); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-widget { min-width: 0; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4); }

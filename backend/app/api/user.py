@@ -115,7 +115,7 @@ def unsubscribe_from_newsletter():
 
     serializer = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
     try:
-        email = serializer.loads(token, salt='unsubscribe', max_age=31536000)
+        email = serializer.loads(token, max_age=31536000)
     except Exception:
         raise ValidationError("Недействительная ссылка")
 
