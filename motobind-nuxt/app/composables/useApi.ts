@@ -674,8 +674,23 @@ export function useApi() {
       request(() => baseFetch<{ message: string }>(`/admin/user/${id}`, { method: 'DELETE' })),
 
     // Модерация мануалов
-    getManualsForModeration: (params?: { status?: string; page?: number; per_page?: number }) =>
-      request(() => baseFetch<{ manuals: any[]; total: number; pages: number }>('/admin/get', { query: params })),
+    getManualsForModeration: (params?: {
+      status?: 'moderate' | 'approved' | 'rejected' | 'all'
+      page?: number
+      per_page?: number
+      search?: string
+      sort_order?: 'asc' | 'desc'
+    }) =>
+      request(() => baseFetch<{
+        manuals: Manual[]
+        total: number
+        pages: number
+        current_page: number
+        per_page: number
+        has_prev: boolean
+        has_next: boolean
+        stats: { moderate: number; approved: number; rejected: number; total: number }
+      }>('/admin/manuals', { query: params })),
 
     approveManual: (id: number | string) =>
       request(() => baseFetch<{ message: string }>(`/admin/manual/${id}/approve`, { method: 'POST' })),
