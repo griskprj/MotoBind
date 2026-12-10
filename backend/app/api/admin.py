@@ -150,6 +150,53 @@ def get_dashboard_data():
     )
 
 
+@admin.route("/manuals", methods=["GET"])
+@jwt_required()
+@admin_required
+def get_manuals():
+    """Пагинированный список мануалов для админ-панели."""
+    page = max(1, request.args.get("page", 1, type=int) or 1)
+    per_page = min(100, max(1, request.args.get("per_page", 20, type=int) or 20))
+    search = (request.args.get("search") or "").strip()[:200]
+    status = (request.args.get("status") or "moderate").strip()
+    sort_order = (request.args.get("sort_order") or "desc").strip().lower()
+
+    if status not in {"moderate", "approved", "rejected", "all"}:
+        raise ValidationError("Неизвестный статус мануала")
+    if sort_order not in {"asc", "desc"}:
+        sort_order = "desc"
+
+    query = Manual.query
+    if status != "all":
+        query = query.filter(Manual.status == status)
+    if search:
+        query = query.filter(Manual.title.ilike(f"%{search}%"))
+
+    if sort_order == "asc":
+        query = query.order_by(Manual.created_at.asc().nullslast(), Manual.id.asc())
+    else:
+        query = query.order_by(Manual.created_at.desc().nullslast(), Manual.id.desc())
+
+    paginated = query.paginate(page=page, per_page=per_page, error_out=False)
+    stats = {
+        "moderate": Manual.query.filter_by(status="moderate").count(),
+        "approved": Manual.query.filter_by(status="approved").count(),
+        "rejected": Manual.query.filter_by(status="rejected").count(),
+        "total": Manual.query.count(),
+    }
+
+    return jsonify({
+        "manuals": [item.to_dict() for item in paginated.items],
+        "total": paginated.total,
+        "pages": paginated.pages,
+        "current_page": paginated.page,
+        "per_page": paginated.per_page,
+        "has_prev": paginated.has_prev,
+        "has_next": paginated.has_next,
+        "stats": stats,
+    }), 200
+
+
 @admin.route("/users", methods=["GET"])
 @jwt_required()
 @admin_required
