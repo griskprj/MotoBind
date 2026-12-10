@@ -152,8 +152,6 @@ def create_app(config_override=None):
     )
     app.register_blueprint(maintenance_events, url_prefix="/api/maintenance/events")
 
-    # Таблицы, добавленные после первоначального внедрения миграций,
-    # создаются идемпотентно при запуске приложения.
     from app.models.email_campaign import EmailCampaign
     from app.models.maintenance_v2 import (
         MaintenanceTemplate,
@@ -165,7 +163,6 @@ def create_app(config_override=None):
 
     with app.app_context():
         EmailCampaign.__table__.create(bind=db.engine, checkfirst=True)
-        # Соблюдаем порядок внешних ключей. Старые таблицы не изменяются.
         for model in (
             MaintenanceTemplate,
             MaintenanceRecord,
