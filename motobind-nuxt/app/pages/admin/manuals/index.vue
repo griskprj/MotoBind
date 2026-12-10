@@ -15,7 +15,7 @@ interface AdminManualsResponse {
   per_page: number
   has_prev: boolean
   has_next: boolean
-  stats: { moderate: number; approved: number; rejected: number; total: number }
+  stats?: { moderate: number; approved: number; rejected: number; total: number }
 }
 
 const api = useApi()
@@ -38,9 +38,9 @@ const tabs: { value: ManualTab; label: string }[] = [
 ]
 
 const tabCounts = computed(() => ({
-  moderate: data.value?.stats.moderate ?? 0,
-  approved: data.value?.stats.approved ?? 0,
-  rejected: data.value?.stats.rejected ?? 0,
+  moderate: data.value?.stats?.moderate ?? (activeTab.value === 'moderate' ? data.value?.total ?? 0 : 0),
+  approved: data.value?.stats?.approved ?? (activeTab.value === 'approved' ? data.value?.total ?? 0 : 0),
+  rejected: data.value?.stats?.rejected ?? (activeTab.value === 'rejected' ? data.value?.total ?? 0 : 0),
 }))
 
 let loadSequence = 0
@@ -196,7 +196,7 @@ async function deleteManual(manual: Manual) {
         <p class="page-subtitle">Модерация, редактирование и управление пользовательскими инструкциями.</p>
       </div>
       <div v-if="data" class="total-summary">
-        <span class="total-summary__value">{{ data.stats.total }}</span>
+        <span class="total-summary__value">{{ data.stats?.total ?? data.total }}</span>
         <span class="total-summary__label">всего мануалов</span>
       </div>
     </header>
