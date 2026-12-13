@@ -4,7 +4,7 @@ import type { Manual } from '~/types'
 definePageMeta({ middleware: ['auth', 'admin'] })
 useSeoMeta({ title: 'Мануалы — Админка', robots: 'noindex' })
 
-type ManualTab = 'moderate' | 'approved' | 'rejected'
+type ManualTab = 'all' | 'moderate' | 'approved' | 'rejected'
 type SortOrder = 'asc' | 'desc'
 
 interface AdminManualsResponse {
@@ -27,17 +27,21 @@ const debouncedSearch = useDebounce(searchQuery, 350)
 const sortOrder = ref<SortOrder>('desc')
 const page = ref(1)
 const perPage = ref(20)
+const selectedMotorcycle = ref('')
+const motorcycles = ref<Array<{ motorcycle: string; manuals_count: number }>>([])
 const data = ref<AdminManualsResponse | null>(null)
 const pending = ref(false)
 const processingManualId = ref<number | null>(null)
 
 const tabs: { value: ManualTab; label: string }[] = [
+  { value: 'all', label: 'Все' },
   { value: 'moderate', label: 'На модерации' },
   { value: 'approved', label: 'Одобренные' },
   { value: 'rejected', label: 'Отклонённые' },
 ]
 
 const tabCounts = computed(() => ({
+  all: data.value?.stats?.total ?? (activeTab.value === 'all' ? data.value?.total ?? 0 : 0),
   moderate: data.value?.stats?.moderate ?? (activeTab.value === 'moderate' ? data.value?.total ?? 0 : 0),
   approved: data.value?.stats?.approved ?? (activeTab.value === 'approved' ? data.value?.total ?? 0 : 0),
   rejected: data.value?.stats?.rejected ?? (activeTab.value === 'rejected' ? data.value?.total ?? 0 : 0),
@@ -55,6 +59,7 @@ async function loadManuals() {
       page: page.value,
       per_page: perPage.value,
       search: debouncedSearch.value.trim() || undefined,
+      motorcycle: selectedMotorcycle.value || undefined,
       sort_order: sortOrder.value,
     })
 
@@ -73,9 +78,21 @@ async function loadManuals() {
   }
 }
 
-onMounted(loadManuals)
+async function loadMotorcycles() {
+  try {
+    const result = await api.admin.getManualMotorcycles()
+    motorcycles.value = result.motorcycles
+  } catch (error: any) {
+    toast.error(error?.message || 'Не удалось загрузить список мотоциклов')
+  }
+}
 
-watch([debouncedSearch, activeTab, perPage, sortOrder], () => {
+onMounted(() => {
+  loadManuals()
+  loadMotorcycles()
+})
+
+watch([debouncedSearch, activeTab, perPage, sortOrder, selectedMotorcycle], () => {
   if (page.value !== 1) page.value = 1
   else loadManuals()
 })
@@ -221,6 +238,20 @@ async function deleteManual(manual: Manual) {
         </button>
       </label>
 
+      <label class="motorcycle-filter">
+        <span>Мотоцикл</span>
+        <select v-model="selectedMotorcycle" aria-label="Фильтр по мотоциклу">
+          <option value="">Все мотоциклы</option>
+          <option
+            v-for="item in motorcycles"
+            :key="item.motorcycle"
+            :value="item.motorcycle"
+          >
+            {{ item.motorcycle }} ({{ item.manuals_count }})
+          </option>
+        </select>
+      </label>
+
       <label class="page-size">
         <span>На странице</span>
         <select v-model.number="perPage" aria-label="Количество мануалов на странице">
@@ -255,10 +286,15 @@ async function deleteManual(manual: Manual) {
         <i class="fa-regular fa-folder-open empty__icon" aria-hidden="true"></i>
         <strong>{{ searchQuery ? 'Ничего не найдено' : 'Здесь пока пусто' }}</strong>
         <span>
-          {{ searchQuery ? 'Попробуйте изменить поисковый запрос.' : 'В этой категории пока нет мануалов.' }}
+          {{ searchQuery || selectedMotorcycle ? 'Измените параметры фильтрации или сбросьте их.' : 'В этой категории пока нет мануалов.' }}
         </span>
-        <BaseButton v-if="searchQuery" variant="secondary" size="sm" @click="clearSearch">
-          Сбросить поиск
+        <BaseButton
+          v-if="searchQuery || selectedMotorcycle"
+          variant="secondary"
+          size="sm"
+          @click="() => { clearSearch(); selectedMotorcycle = '' }"
+        >
+          Сбросить фильтры
         </BaseButton>
       </div>
 
@@ -437,10 +473,14 @@ async function deleteManual(manual: Manual) {
   color: var(--color-text-tertiary);
   &:hover { background: var(--color-surface-hover); color: var(--color-text); }
 }
-.page-size { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--text-sm); white-space: nowrap; }
-.page-size select {
-  min-height: 40px; padding: 0 var(--space-3); border: 1px solid var(--color-border);
-  border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text);
+.motorcycle-filter, .page-size {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  color: var(--color-text-secondary); font-size: var(--text-sm); white-space: nowrap;
+}
+.motorcycle-filter select, .page-size select {
+  min-height: 40px; max-width: 320px; padding: 0 var(--space-3);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-text);
 }
 
 .tabs { display: flex; gap: var(--space-2); border-bottom: 1px solid var(--color-border); overflow-x: auto; }
@@ -509,7 +549,8 @@ async function deleteManual(manual: Manual) {
   .total-summary { align-items: flex-start; }
   .toolbar { align-items: stretch; }
   .search-field { flex-basis: 100%; }
-  .page-size { justify-content: space-between; }
+  .page-size, .motorcycle-filter { justify-content: space-between; }
+  .motorcycle-filter select { flex: 1; max-width: none; }
   .actions { min-width: 0; }
 }
 </style>

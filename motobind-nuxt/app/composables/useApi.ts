@@ -674,12 +674,18 @@ export function useApi() {
       request(() => baseFetch<{ message: string }>(`/admin/user/${id}`, { method: 'DELETE' })),
 
     // Модерация мануалов
+    getManualMotorcycles: () =>
+      request(() => baseFetch<{
+        motorcycles: Array<{ motorcycle: string; manuals_count: number }>
+      }>('/admin/manuals/motorcycles')),
+
     getManualsForModeration: (params?: {
       status?: 'moderate' | 'approved' | 'rejected' | 'all'
       page?: number
       per_page?: number
       search?: string
       sort_order?: 'asc' | 'desc'
+      motorcycle?: string
     }) =>
       request(() => baseFetch<{
         manuals: Manual[]

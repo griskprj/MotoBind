@@ -150,6 +150,31 @@ def get_dashboard_data():
     )
 
 
+@admin.route("/manuals/motorcycles", methods=["GET"])
+@jwt_required()
+@admin_required
+def get_manual_motorcycles():
+    """Уникальные модели, для которых созданы мануалы, с количеством инструкций."""
+    motorcycle_name = func.trim(Manual.motorcycle)
+    rows = (
+        db.session.query(
+            motorcycle_name.label("motorcycle"),
+            func.count(Manual.id).label("manuals_count"),
+        )
+        .filter(Manual.motorcycle.isnot(None), motorcycle_name != "")
+        .group_by(motorcycle_name)
+        .order_by(motorcycle_name.asc())
+        .all()
+    )
+
+    return jsonify({
+        "motorcycles": [
+            {"motorcycle": row.motorcycle, "manuals_count": row.manuals_count}
+            for row in rows
+        ]
+    }), 200
+
+
 @admin.route("/manuals", methods=["GET"])
 @jwt_required()
 @admin_required
@@ -158,6 +183,7 @@ def get_manuals():
     page = max(1, request.args.get("page", 1, type=int) or 1)
     per_page = min(100, max(1, request.args.get("per_page", 20, type=int) or 20))
     search = (request.args.get("search") or "").strip()[:200]
+    motorcycle = (request.args.get("motorcycle") or "").strip()[:64]
     status = (request.args.get("status") or "moderate").strip()
     sort_order = (request.args.get("sort_order") or "desc").strip().lower()
 
@@ -171,6 +197,8 @@ def get_manuals():
         query = query.filter(Manual.status == status)
     if search:
         query = query.filter(Manual.title.ilike(f"%{search}%"))
+    if motorcycle:
+        query = query.filter(func.trim(Manual.motorcycle) == motorcycle)
 
     if sort_order == "asc":
         query = query.order_by(Manual.created_at.asc().nullslast(), Manual.id.asc())
