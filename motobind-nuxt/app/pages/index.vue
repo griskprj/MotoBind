@@ -114,30 +114,88 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </section>
-      <section class="editorial-section" id="interface">
-        <div class="container split-grid">
-          <div class="section-copy">
-            <p class="eyebrow"><span class="eyebrow-slash">／</span> УДОБНЫЙ ИНТЕРФЕЙС</p>
-            <h2>ПРОДУМАНО<br />ДЛЯ МОТОЦИКЛИСТОВ</h2>
-            <p>Понятная навигация и нужная информация под рукой. Следите за состоянием техники, фиксируйте работы и возвращайтесь к истории в любой момент.</p>
-            <NuxtLink to="/garage" class="text-link">ОТКРЫТЬ ГАРАЖ <span>↗</span></NuxtLink>
+      <section class="showcase-section" id="showcase">
+        <div class="container">
+          <div class="showcase-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-slash">／</span> ВСЁ ДЛЯ ТВОЕГО МОТОЦИКЛА</p>
+              <h2>ОДНО ПРОСТРАНСТВО.<br /><span>ШЕСТЬ ВОЗМОЖНОСТЕЙ.</span></h2>
+            </div>
+            <p class="showcase-intro">От первого мотоцикла в гараже до подробной истории обслуживания — нужные инструменты собраны в MotoBind.</p>
           </div>
-          <div class="image-frame app-frame">
-            <img src="/app-mockup.webp" alt="Интерфейс MotoBind на смартфонах" class="content-image" />
-          </div>
-        </div>
-      </section>
 
-      <section class="catalog-section">
-        <div class="container split-grid split-reverse">
-          <div class="image-frame catalog-frame">
-            <img src="/app-mockup-catalog.webp" alt="Каталог технических мануалов MotoBind" class="content-image" />
-          </div>
-          <div class="section-copy">
-            <p class="eyebrow"><span class="eyebrow-slash">／</span> БАЗА ЗНАНИЙ</p>
-            <h2>МЕНЬШЕ ПОИСКА.<br />БОЛЬШЕ ДЕЛА.</h2>
-            <p>Готовые инструкции по обслуживанию и ремонту мотоциклов для разных моделей — от простых операций до сложных работ.</p>
-            <NuxtLink to="/manuals" class="text-link">СМОТРЕТЬ МАНУАЛЫ <span>↗</span></NuxtLink>
+          <div class="showcase-grid">
+            <NuxtLink to="/garage" class="showcase-card">
+              <div class="showcase-image">
+                <img src="~/assets/images/motobind-garage-overview.webp" alt="Обзор гаража MotoBind с информацией о мотоцикле" loading="lazy" />
+                <span class="showcase-image-index">01 / GARAGE</span>
+              </div>
+              <div class="showcase-card-copy">
+                <div><p class="showcase-kicker">ТВОЯ ТЕХНИКА</p><h3>Личный гараж</h3></div>
+                <p>Собери все свои мотоциклы в одном месте. Характеристики, пробег и основные данные всегда под рукой.</p>
+                <span class="showcase-arrow" aria-hidden="true">↗</span>
+              </div>
+            </NuxtLink>
+
+            <NuxtLink to="/garage" class="showcase-card">
+              <div class="showcase-image">
+                <img src="~/assets/images/motobind-motorcycle-page.webp" alt="Подробная страница мотоцикла Bajaj Pulsar NS 125 в MotoBind" loading="lazy" />
+                <span class="showcase-image-index">02 / MOTORCYCLE</span>
+              </div>
+              <div class="showcase-card-copy">
+                <div><p class="showcase-kicker">ПОЛНАЯ КАРТИНА</p><h3>Страница мотоцикла</h3></div>
+                <p>Пробег, ближайшие работы, состояние и расходы — подробная информация по каждой единице техники.</p>
+                <span class="showcase-arrow" aria-hidden="true">↗</span>
+              </div>
+            </NuxtLink>
+
+            <NuxtLink to="/maintenance" class="showcase-card">
+              <div class="showcase-image">
+                <img src="~/assets/images/motobind-maintenance-center.webp" alt="Центр обслуживания MotoBind с планом и историей работ" loading="lazy" />
+                <span class="showcase-image-index">03 / MAINTENANCE</span>
+              </div>
+              <div class="showcase-card-copy">
+                <div><p class="showcase-kicker">НИЧЕГО НЕ ЗАБУДЕШЬ</p><h3>Контроль обслуживания</h3></div>
+                <p>Планируй ТО, отмечай выполненные работы и веди единую историю обслуживания мотоцикла.</p>
+                <span class="showcase-arrow" aria-hidden="true">↗</span>
+              </div>
+            </NuxtLink>
+
+            <NuxtLink to="/maintenance" class="showcase-card">
+              <div class="showcase-image">
+                <img src="~/assets/images/motobind-maintenance-plan.webp" alt="План предстоящих работ по обслуживанию мотоцикла" loading="lazy" />
+                <span class="showcase-image-index">04 / SERVICE PLAN</span>
+              </div>
+              <div class="showcase-card-copy">
+                <div><p class="showcase-kicker">ПЛАНИРУЙ ЗАРАНЕЕ</p><h3>Предстоящие работы</h3></div>
+                <p>Следи за сроками и пробегом, чтобы вовремя менять расходники и проверять важные узлы.</p>
+                <span class="showcase-arrow" aria-hidden="true">↗</span>
+              </div>
+            </NuxtLink>
+
+            <NuxtLink to="/manuals" class="showcase-card">
+              <div class="showcase-image">
+                <img src="~/assets/images/motobind-manuals.webp" alt="Технический мануал MotoBind с пошаговым руководством" loading="lazy" />
+                <span class="showcase-image-index">05 / MANUALS</span>
+              </div>
+              <div class="showcase-card-copy">
+                <div><p class="showcase-kicker">ПОНЯТНЫЕ ИНСТРУКЦИИ</p><h3>Технические мануалы</h3></div>
+                <p>Практические руководства по обслуживанию и ремонту с инструментами, материалами и последовательностью действий.</p>
+                <span class="showcase-arrow" aria-hidden="true">↗</span>
+              </div>
+            </NuxtLink>
+
+            <NuxtLink to="/training" class="showcase-card">
+              <div class="showcase-image">
+                <img src="~/assets/images/motobind-training.webp" alt="Раздел обучения MotoBind с курсами и статьями для мотоциклистов" loading="lazy" />
+                <span class="showcase-image-index">06 / LEARNING</span>
+              </div>
+              <div class="showcase-card-copy">
+                <div><p class="showcase-kicker">РАЗВИВАЙ НАВЫКИ</p><h3>Обучение и статьи</h3></div>
+                <p>Разбирайся в устройстве мотоцикла, дорожной безопасности и экипировке — от базовых тем до практики.</p>
+                <span class="showcase-arrow" aria-hidden="true">↗</span>
+              </div>
+            </NuxtLink>
           </div>
         </div>
       </section>
@@ -329,18 +387,26 @@ onBeforeUnmount(() => {
 .strip-description { color: #858891; font-size: 11px; margin-top: 5px; }
 .strip-item i { grid-column: 3; grid-row: 1 / 3; color: #777a83; font-size: 11px; }
 
-.editorial-section, .catalog-section, .steps-section, .community-section, .pricing-section { padding: 112px 0; }
-.editorial-section, .community-section, .pricing-section { background: #14161a; }
-.split-grid { display: grid; grid-template-columns: .78fr 1.22fr; gap: 74px; align-items: center; }
-.split-reverse { grid-template-columns: 1.22fr .78fr; }
-.section-copy h2 { font-size: clamp(34px, 3.8vw, 52px); }
-.section-copy > p:not(.eyebrow) { max-width: 430px; margin: 24px 0; color: var(--landing-muted); font-size: 15px; line-height: 1.8; }
-.text-link { display: inline-flex; gap: 14px; align-items: center; margin-top: 8px; color: #fff; font-size: 11px; font-weight: 750; letter-spacing: .12em; text-decoration: none; border-bottom: 1px solid var(--landing-purple); padding-bottom: 9px; }
-.text-link span { color: var(--landing-purple); font-size: 18px; }
-.image-frame { overflow: hidden; background: #17191e; }
-.content-image { display: block; width: 100%; height: 100%; object-fit: cover; }
-.app-frame, .catalog-frame { aspect-ratio: 1.45 / 1; }
-.app-frame .content-image, .catalog-frame .content-image { object-fit: contain; }
+.showcase-section, .steps-section, .community-section, .pricing-section { padding: 112px 0; }
+.showcase-section { background: #14161a; border-top: 1px solid var(--landing-line); border-bottom: 1px solid var(--landing-line); }
+.showcase-heading { display: flex; justify-content: space-between; align-items: end; gap: 48px; margin-bottom: 48px; }
+.showcase-heading .eyebrow { margin-bottom: 18px; }
+.showcase-heading h2 { margin: 0; color: #f5f5f6; font-size: clamp(36px, 4.2vw, 56px); line-height: .98; font-weight: 900; letter-spacing: -.045em; font-style: italic; text-transform: uppercase; }
+.showcase-heading h2 span { color: var(--landing-purple); }
+.showcase-intro { max-width: 360px; margin: 0 0 4px; color: var(--landing-muted); font-size: 14px; line-height: 1.8; }
+.showcase-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.showcase-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; color: inherit; text-decoration: none; background: #101114; border: 1px solid #303238; transition: border-color .2s ease, transform .2s ease, background .2s ease; }
+.showcase-card:hover { border-color: var(--landing-purple); transform: translateY(-3px); background: #121319; }
+.showcase-image { position: relative; overflow: hidden; aspect-ratio: 16 / 9; background: #08090c; border-bottom: 1px solid #303238; }
+.showcase-image img { display: block; width: 100%; height: 100%; object-fit: contain; transition: transform .35s ease; }
+.showcase-card:hover .showcase-image img { transform: scale(1.025); }
+.showcase-image-index { position: absolute; left: 14px; bottom: 12px; padding: 6px 9px; color: #eeeef0; background: rgb(10 11 15 / 82%); border: 1px solid rgb(255 255 255 / 12%); font-size: 9px; font-weight: 700; letter-spacing: .14em; }
+.showcase-card-copy { display: grid; grid-template-columns: minmax(0, 1fr) 24px; gap: 12px 20px; align-items: end; padding: 22px 24px 24px; }
+.showcase-kicker { margin: 0 0 8px; color: var(--landing-purple); font-size: 9px; font-weight: 800; letter-spacing: .18em; }
+.showcase-card h3 { margin: 0; color: #f1f1f3; font-size: 22px; font-weight: 800; letter-spacing: -.025em; }
+.showcase-card-copy > p { grid-column: 1; max-width: 480px; margin: 0; color: var(--landing-muted); font-size: 13px; line-height: 1.7; }
+.showcase-arrow { grid-column: 2; grid-row: 1 / 3; align-self: center; color: #858891; font-size: 23px; transition: color .2s ease, transform .2s ease; }
+.showcase-card:hover .showcase-arrow { color: var(--landing-purple); transform: translate(3px, -3px); }
 
 .steps-section { border-top: 1px solid var(--landing-line); border-bottom: 1px solid var(--landing-line); }
 .section-heading { margin-bottom: 46px; }
@@ -421,7 +487,11 @@ onBeforeUnmount(() => {
   .feature-strip { grid-template-columns: 1fr 1fr; margin-top: 0; }
   .strip-item:nth-child(2) { border-right: 0; }
   .strip-item:nth-child(-n + 2) { border-bottom: 1px solid var(--landing-line); }
-  .editorial-section, .catalog-section, .steps-section, .community-section, .pricing-section { padding: 72px 0; }
+  .showcase-section, .steps-section, .community-section, .pricing-section { padding: 72px 0; }
+  .showcase-heading { align-items: flex-start; flex-direction: column; gap: 18px; margin-bottom: 30px; }
+  .showcase-grid { gap: 16px; }
+  .showcase-card-copy { padding: 18px; }
+  .showcase-card h3 { font-size: 19px; }
   .split-grid, .split-reverse { gap: 32px; }
   .split-reverse .section-copy { order: -1; }
   .app-frame, .catalog-frame { aspect-ratio: 1.2 / 1; }
@@ -452,7 +522,10 @@ onBeforeUnmount(() => {
   .feature-strip { grid-template-columns: 1fr; }
   .strip-item { border-left: 1px solid var(--landing-line); border-right: 1px solid var(--landing-line); border-bottom: 1px solid var(--landing-line); }
   .strip-item:last-child { border-bottom: 0; }
-  .section-copy h2, .section-heading h2, .community-copy h2, .pricing-copy h2 { font-size: 34px; }
+  .showcase-heading h2, .section-heading h2, .community-copy h2, .pricing-copy h2 { font-size: 34px; }
+  .showcase-grid { grid-template-columns: 1fr; gap: 18px; }
+  .showcase-card-copy { padding: 18px 16px 20px; }
+  .showcase-card h3 { font-size: 20px; }
   .step { grid-template-columns: 54px 1fr 18px; gap: 14px; padding: 22px 0; }
   .step-index { font-size: 22px; }
   .step h3 { font-size: 16px; }
