@@ -1,36 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
 definePageMeta({ layout: 'landing' })
 
 const auth = useAuthStore()
 const { resolvedTheme, toggleTheme } = useTheme()
 
 const ctaLink = computed(() => auth.isAuthenticated ? '/garage' : '/login')
-
-// Плавное появление при скролле
-const observer = ref<IntersectionObserver | null>(null)
-const animatedElements = ref<HTMLElement[]>([])
-
-onMounted(() => {
-  // Настраиваем IntersectionObserver для анимаций
-  observer.value = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('is-visible')
-        observer.value?.unobserve(entry.target)
-      }
-    })
-  }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' })
-
-  // Находим все элементы с классом .reveal и подписываемся
-  document.querySelectorAll('.reveal').forEach((el) => {
-    observer.value?.observe(el)
-  })
-})
-
-onBeforeUnmount(() => {
-  observer.value?.disconnect()
-})
 </script>
 
 <template>
