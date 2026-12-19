@@ -314,8 +314,9 @@ const heroBackground = computed(() => "url('/hero-moto.webp')")
   .hero-title { font-size: var(--text-2xl); }
   .hero-content { flex-direction:row; align-items:center; justify-content:space-between; }
   .hero-actions { gap:var(--space-2); }
-  .hero-actions :deep(.base-button), .export-button { width:42px; min-width:42px; height:42px; justify-content:center; padding:0; }
-  .hero-actions span { display:none; }
+  .hero-actions :deep(.btn), .export-button { width:42px; min-width:42px; height:42px; justify-content:center; padding:0; }
+  .hero-actions :deep(.btn__content > span) { display:none; }
+  .hero-actions .export-button span { display:none; }
   .export-button { font-size:0; }
 }
 </style>
