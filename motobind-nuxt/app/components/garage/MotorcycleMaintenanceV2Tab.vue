@@ -293,7 +293,7 @@ watch(() => props.motorcycle.id, () => {
     <header class="page-head">
       <div>
         <h2>Обслуживание</h2>
-        <p>Планы, отдельные работы и история обслуживания мотоцикла.</p>
+        <p>Планы, выполненные работы и история обслуживания мотоцикла.</p>
       </div>
       <BaseButton variant="primary" @click="showCreate = true">
         <i class="fa-solid fa-plus"></i> Новое обслуживание
@@ -334,12 +334,15 @@ watch(() => props.motorcycle.id, () => {
               <span v-else-if="record.planned_mileage != null"><i class="fa-solid fa-gauge"></i> {{ formatMileage(record.planned_mileage) }}</span>
             </div>
           </div>
-          <div class="record-menu" @click.stop>
-            <button type="button" class="icon-action" title="Действия" aria-label="Действия с обслуживанием" :aria-expanded="openMenuId === record.id" @click="toggleRecordMenu(record)"><i class="fa-solid fa-ellipsis"></i></button>
-            <div v-if="openMenuId === record.id" class="record-menu-popover">
-              <button type="button" @click="closeRecordMenu(); openEdit(record)"><i class="fa-solid fa-pen"></i> Изменить</button>
-              <button type="button" @click="closeRecordMenu(); cancelRecord(record)"><i class="fa-solid fa-ban"></i> Отменить</button>
-              <button type="button" class="danger" @click="closeRecordMenu(); deleteRecord(record)"><i class="fa-solid fa-trash"></i> Удалить</button>
+          <div class="record-quick-actions" @click.stop>
+            <button type="button" class="icon-action" title="Редактировать" aria-label="Редактировать работу" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="icon-action" title="Отметить выполненной" aria-label="Отметить работу выполненной" @click="openCompletion(record, work)"><i class="fa-regular fa-circle-check"></i></button>
+            <button type="button" class="icon-action danger" title="Удалить" aria-label="Удалить обслуживание" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
+            <div class="record-menu">
+              <button type="button" class="icon-action record-more" title="Другие действия" aria-label="Другие действия" :aria-expanded="openMenuId === record.id" @click="toggleRecordMenu(record)"><i class="fa-solid fa-ellipsis"></i></button>
+              <div v-if="openMenuId === record.id" class="record-menu-popover">
+                <button type="button" @click="closeRecordMenu(); cancelRecord(record)"><i class="fa-solid fa-ban"></i> Отменить</button>
+              </div>
             </div>
           </div>
         </article>
@@ -451,7 +454,11 @@ watch(() => props.motorcycle.id, () => {
 .page-head h2 { margin:0; font-size:1.35rem; }
 .page-head p,.dialog-description { margin:.35rem 0 0; color:var(--color-text-secondary); }
 .records-layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.25rem; align-items:start; }
+.records-section { padding:1rem 1.15rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); }
 .records-section { min-width:0; }
+.records-section .section-head { padding-bottom:.75rem; border-bottom:1px solid var(--color-border); }
+.records-section .section-head h3 { display:flex; align-items:center; gap:.65rem; }
+.records-section > .record-card:last-child { margin-bottom:0; }
 .section-head { margin-bottom:.8rem; }
 .section-head h3 { margin:0; font-size:1.05rem; }
 .section-head>span { color:var(--color-text-secondary); font-size:.85rem; }
@@ -473,15 +480,18 @@ watch(() => props.motorcycle.id, () => {
 .details-work-list li div { display:flex; flex-direction:column; gap:.2rem; }
 .details-work-list small { color:var(--color-text-secondary); }
 .details-work-list li>span { white-space:nowrap; font-size:.85rem; }
-.record-card { display:flex; align-items:center; gap:.9rem; min-width:0; min-height:82px; padding:.85rem 1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); margin-bottom:.55rem; }
+.record-card { display:flex; align-items:center; gap:.9rem; min-width:0; min-height:74px; padding:.75rem .25rem; border:0; border-bottom:1px solid var(--color-border); border-radius:0; background:transparent; margin:0; }
+.record-card:last-child { border-bottom:0; }
+.record-quick-actions { display:flex; align-items:center; gap:.35rem; flex:0 0 auto; }
 .record-symbol { display:grid; place-items:center; width:3.25rem; height:3.25rem; flex:0 0 3.25rem; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:1.35rem; }
 .record-main { flex:1; min-width:0; }
-.record-main h4 { margin:0 0 .35rem; font-size:.95rem; }
+.record-main h4 { margin:0 0 .3rem; font-size:.95rem; }
+.record-main .status { padding:0; background:transparent; }
 .record-main .record-meta { margin:.45rem 0 0; }
 .records-section { padding:1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); }
 .records-section .section-head { padding-bottom:.75rem; border-bottom:1px solid var(--color-border); }
 .records-section .section-head h3 { display:flex; align-items:center; gap:.65rem; }
-.record-price { white-space:nowrap; font-size:.95rem; }
+.record-price { white-space:nowrap; font-size:.95rem; align-self:flex-start; padding-top:.2rem; }
 .record-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
 .record-head h4 { margin:0 0 .35rem; font-size:.95rem; }
 .record-actions { display:flex; gap:.75rem; align-items:center; }
@@ -491,6 +501,7 @@ watch(() => props.motorcycle.id, () => {
 .icon-actions { gap:.35rem; }
 .icon-action { display:inline-grid; place-items:center; width:2.15rem; height:2.15rem; flex:0 0 auto; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-text-secondary); cursor:pointer; transition:background .15s ease,color .15s ease,border-color .15s ease; }
 .icon-action:hover { color:var(--color-brand); border-color:var(--color-brand); }
+.icon-action.danger { color:var(--color-text-secondary); }
 .icon-action.danger:hover { color:var(--color-danger); border-color:var(--color-danger); }
 .icon-action:focus-visible { outline:2px solid var(--color-brand); outline-offset:2px; }
 .due-overview { display:flex; flex-wrap:wrap; gap:.7rem; }
@@ -536,6 +547,29 @@ watch(() => props.motorcycle.id, () => {
 .work-editor { display:flex; flex-direction:column; gap:.7rem; padding:.8rem; border:1px solid var(--color-border); border-radius:var(--radius-md); }
 .dialog-actions { justify-content:flex-end; padding-top:.3rem; }
 @media(max-width:850px) { .records-layout { grid-template-columns:1fr; } }
-@media(max-width:560px) { .record-card { gap:.65rem; padding:.75rem; } .record-symbol { width:2.8rem; height:2.8rem; flex-basis:2.8rem; } .record-price { font-size:.82rem; } .record-main .record-meta { gap:.45rem; font-size:.75rem; } }
-@media(max-width:560px) { .page-head { align-items:flex-start; flex-direction:column; } .form-grid { grid-template-columns:1fr; } .work-row { flex-wrap:wrap; } }
+@media(max-width:700px) {
+  .maintenance-v2 { gap:1.1rem; }
+  .page-head { align-items:stretch; flex-direction:column; }
+  .page-head :deep(.btn) { width:100%; justify-content:center; min-height:48px; }
+  .record-card { gap:.7rem; }
+  .record-quick-actions { gap:.25rem; }
+}
+@media(max-width:560px) {
+  .record-card { gap:.6rem; padding:.8rem 0; align-items:center; }
+  .record-symbol { width:2.8rem; height:2.8rem; flex-basis:2.8rem; font-size:1.15rem; }
+  .record-price { font-size:.82rem; align-self:flex-start; }
+  .record-main h4 { font-size:.9rem; }
+  .record-main .record-meta { gap:.45rem; font-size:.75rem; margin-top:.4rem; }
+  .record-quick-actions .icon-action { width:2rem; height:2rem; }
+  .record-quick-actions .record-menu { display:none; }
+  .records-section { padding:.85rem .9rem; }
+  .records-section .section-head h3 { font-size:.98rem; }
+  .form-grid { grid-template-columns:1fr; }
+  .work-row { flex-wrap:wrap; }
+}
+@media(max-width:390px) {
+  .record-symbol { display:none; }
+  .record-quick-actions { gap:.2rem; }
+  .record-quick-actions .icon-action { width:1.85rem; height:1.85rem; }
+}
 </style>
