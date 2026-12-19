@@ -522,7 +522,8 @@ watch(() => props.motorcycle.id, () => {
 .status--overdue { background:color-mix(in srgb, var(--color-danger) 12%, transparent); color:var(--color-danger); }
 .status--soon { background:color-mix(in srgb, var(--color-warning) 12%, transparent); color:var(--color-warning); }
 .status--progress { background:color-mix(in srgb, var(--color-brand) 12%, transparent); color:var(--color-brand); }
-.status--done,.done-label { color:var(--color-success); }\n.status--done { background:color-mix(in srgb, var(--color-success) 10%, transparent); }
+.status--done,.done-label { color:var(--color-success); }
+.status--done { background:color-mix(in srgb, var(--color-success) 10%, transparent); }
 .record-meta { display:flex; flex-wrap:wrap; gap:.8rem; margin:.8rem 0; color:var(--color-text-secondary); font-size:.82rem; }
 .work-list { list-style:none; padding:0; margin:0; }
 .work-row { display:flex; align-items:center; gap:.7rem; padding:.65rem 0; border-top:1px solid var(--color-border); }
@@ -547,6 +548,7 @@ watch(() => props.motorcycle.id, () => {
 .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
 .work-editor { display:flex; flex-direction:column; gap:.7rem; padding:.8rem; border:1px solid var(--color-border); border-radius:var(--radius-md); }
 .dialog-actions { justify-content:flex-end; padding-top:.3rem; }
-@media(max-width:850px) { .records-layout { grid-template-columns:1fr; } }\n@media(max-width:560px) { .record-card { gap:.65rem; padding:.75rem; } .record-symbol { width:2.8rem; height:2.8rem; flex-basis:2.8rem; } .record-price { font-size:.82rem; } .record-main .record-meta { gap:.45rem; font-size:.75rem; } }
+@media(max-width:850px) { .records-layout { grid-template-columns:1fr; } }
+@media(max-width:560px) { .record-card { gap:.65rem; padding:.75rem; } .record-symbol { width:2.8rem; height:2.8rem; flex-basis:2.8rem; } .record-price { font-size:.82rem; } .record-main .record-meta { gap:.45rem; font-size:.75rem; } }
 @media(max-width:560px) { .page-head { align-items:flex-start; flex-direction:column; } .form-grid { grid-template-columns:1fr; } .work-row { flex-wrap:wrap; } }
 </style>
