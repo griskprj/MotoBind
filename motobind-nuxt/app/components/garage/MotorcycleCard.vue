@@ -62,16 +62,6 @@ const nextMaintenance = computed(() => {
   return null
 })
 
-const lastMaintenance = computed(() => {
-  const completed = (props.motorcycle.maintenances || [])
-    .filter(m => m.status === 'completed')
-    .sort((a, b) => {
-      if (a.completed_mileage && b.completed_mileage) return b.completed_mileage - a.completed_mileage
-      return 0
-    })
-  return completed.length > 0 ? completed[0] : null
-})
-
 const formatNumber = (val: number) => new Intl.NumberFormat('ru-RU').format(val)
 
 const nextMaintenanceText = computed(() => {
@@ -201,7 +191,7 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
 
 .moto-card {
   height: 100%;
-  overflow: hidden;
+  overflow: visible;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 
   &:hover {
