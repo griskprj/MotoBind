@@ -234,9 +234,9 @@ const formattedDate = computed(() => {
 
 .mileage-widget {
   display: flex;
-  flex-direction: column;
   gap: var(--space-4);
   background: var(--color-surface);
+  justify-content: space-between;
 }
 
 .mw-header {
