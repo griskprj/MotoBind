@@ -31,7 +31,7 @@ async function onUpdated() {
   await refresh()
 }
 
-const heroBackground = computed(() => "url('/garage-banner.png')")
+const heroBackground = computed(() => "url('/garage-banner.webp')")
 
 </script>
 
