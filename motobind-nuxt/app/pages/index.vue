@@ -282,7 +282,7 @@ const mockups = [
   --landing-purple: #7000ff;
   background: var(--landing-bg);
   color: var(--landing-ink);
-  overflow: hidden;
+  overflow-x: clip;
   font-family: var(--font-sans, system-ui, sans-serif);
 }
 
@@ -455,6 +455,24 @@ const mockups = [
   .final-slogan { gap: 12px; margin-top: 34px; font-size: 10px; letter-spacing: .32em; }
   .final-slogan span { width: 30px; }
 }
+:global(html) {
+  scroll-behavior: smooth;
+}
+
+:global(#features),
+:global(#interface),
+:global(#telegram) {
+  scroll-margin-top: 88px;
+}
+
+@media (max-width: 640px) {
+  :global(#features),
+  :global(#interface),
+  :global(#telegram) {
+    scroll-margin-top: 72px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
