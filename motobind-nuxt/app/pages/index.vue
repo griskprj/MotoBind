@@ -118,7 +118,7 @@ onBeforeUnmount(() => {
         <div class="container">
           <div class="showcase-heading">
             <div>
-              <p class="eyebrow"><span class="eyebrow-slash">／</span> ВСЁ ДЛЯ ТВОЕГО МОТОЦИКЛА</p>
+              <p class="eyebrow"> ВСЁ ДЛЯ ТВОЕГО МОТОЦИКЛА</p>
               <h2>ОДНО ПРОСТРАНСТВО.<br /><span>ШЕСТЬ ВОЗМОЖНОСТЕЙ.</span></h2>
             </div>
             <p class="showcase-intro">От первого мотоцикла в гараже до подробной истории обслуживания — нужные инструменты собраны в MotoBind.</p>
@@ -203,7 +203,7 @@ onBeforeUnmount(() => {
       <section class="steps-section">
         <div class="container">
           <div class="section-heading">
-            <p class="eyebrow"><span class="eyebrow-slash">／</span> КАК ЭТО РАБОТАЕТ</p>
+            <p class="eyebrow"> КАК ЭТО РАБОТАЕТ</p>
             <h2>ТРИ ШАГА ДО ПОРЯДКА<br />В ВАШЕМ ГАРАЖЕ</h2>
           </div>
           <div class="steps-list">
@@ -232,7 +232,7 @@ onBeforeUnmount(() => {
             <img src="/riders.webp" alt="Мотоциклисты на совместной поездке" class="content-image" />
           </div>
           <div class="community-copy">
-            <p class="eyebrow"><span class="eyebrow-slash">／</span> НАША ФИЛОСОФИЯ</p>
+            <p class="eyebrow"> НАША ФИЛОСОФИЯ</p>
             <h2>СОЗДАН<br />МОТОЦИКЛИСТАМИ<br /><span>ДЛЯ МОТОЦИКЛИСТОВ</span></h2>
             <p class="community-description">MotoBind создан, чтобы уход за мотоциклом был понятным и организованным. Один инструмент для тех, кто ценит свою технику и время.</p>
             <div class="principles">
@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
         <div class="container telegram-grid">
           <div class="telegram-mark" aria-hidden="true"><i class="fa-brands fa-telegram"></i></div>
           <div class="telegram-copy">
-            <p class="eyebrow"><span class="eyebrow-slash">／</span> TELEGRAM-КАНАЛ</p>
+            <p class="eyebrow"> TELEGRAM-КАНАЛ</p>
             <h2>MOTOBIND<br /><span>ВНЕ ДОРОГИ И ГАРАЖА</span></h2>
             <p>Полезные статьи, технические разборы, практические советы и новости проекта. Подписывайтесь, чтобы не пропускать новые материалы.</p>
           </div>
@@ -262,7 +262,7 @@ onBeforeUnmount(() => {
       <section class="pricing-section">
         <div class="container pricing-grid">
           <div class="pricing-copy">
-            <p class="eyebrow"><span class="eyebrow-slash">／</span> ПРОСТО И ПРОЗРАЧНО</p>
+            <p class="eyebrow"> ПРОСТО И ПРОЗРАЧНО</p>
             <h2>БЕСПЛАТНО<br />ДЛЯ КАЖДОГО.</h2>
             <p>Основной функционал MotoBind доступен бесплатно. Если понадобится больше места для мотоциклов, можно приобрести дополнительный слот — без подписки и скрытых списаний.</p>
           </div>
@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
       <section class="final-section">
         <div class="container final-inner">
           <div>
-            <p class="eyebrow"><span class="eyebrow-slash">／</span> НАЧНИТЕ СЕЙЧАС</p>
+            <p class="eyebrow"> НАЧНИТЕ СЕЙЧАС</p>
             <h2>ПОРА ЗАНЯТЬСЯ<br />СВОИМ МОТОЦИКЛОМ.</h2>
           </div>
           <BaseButton :to="ctaLink" variant="primary" size="lg">
