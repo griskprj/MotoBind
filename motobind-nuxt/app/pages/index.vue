@@ -294,9 +294,12 @@ const mockups = [
   --landing-purple: #7000ff;
   background: var(--landing-bg);
   color: var(--landing-ink);
-  overflow: hidden;
+  overflow-x: clip;
   font-family: var(--font-sans, system-ui, sans-serif);
 }
+
+:global(html) { scroll-behavior: smooth; }
+:global(#features), :global(#interface), :global(#telegram) { scroll-margin-top: 88px; }
 
 .container { width: min(100% - 64px, 1240px); margin-inline: auto; }
 .section-space { padding: 104px 0; }
@@ -424,6 +427,7 @@ const mockups = [
   .container { width: min(100% - 32px, 520px); }
   .section-space { padding: 72px 0; }
   .header-inner { min-height: 64px; }
+  :global(#features), :global(#interface), :global(#telegram) { scroll-margin-top: 76px; }
   .main-nav { display: none; }
   .wordmark { font-size: 21px; }
   .header-actions { gap: 10px; }
@@ -433,8 +437,14 @@ const mockups = [
   .hero-eyebrow { justify-content: center; font-size: 8px; letter-spacing: .13em; }
   .hero-title { font-size: clamp(42px, 11vw, 64px); }
   .hero-description { max-width: 390px; margin: 20px auto 25px; font-size: 14px; }
-  .hero-actions { width: 100%; flex-direction: column; }
-  .hero-actions :deep(.base-button), .secondary-button { width: 100%; }
+  .hero-actions { width: 100%; flex-direction: column; align-items: stretch; }
+  .hero-actions > * { width: 100%; min-width: 0; box-sizing: border-box; }
+  .hero-actions :deep(a), .hero-actions :deep(button), .hero-actions .secondary-button {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    justify-content: center;
+  }
   .secondary-button { min-height: 46px; }
   .scroll-cue { margin-top: 48px; }
   .section-heading h2 { font-size: 36px; }
@@ -468,6 +478,7 @@ const mockups = [
   .final-slogan span { width: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  :global(html) { scroll-behavior: auto !important; }
+  *, *::before, *::after { transition-duration: .01ms !important; }
 }
 </style>
