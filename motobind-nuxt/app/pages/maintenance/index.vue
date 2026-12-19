@@ -427,7 +427,12 @@ watch(plannedRecords, (items) => {
                   </div>
                   <div class="record-footer">
                     <span v-if="record.comment" class="record-comment">{{ record.comment }}</span>
-                    <BaseButton v-if="record.works.some(work => work.status !== 'completed')" size="sm" variant="primary" @click="openCompletion(record)">Завершить обслуживание</BaseButton>
+                    <div v-if="record.works.some(work => work.status !== 'completed')" class="complete-maintenance-wrap">
+                      <button type="button" class="complete-maintenance-btn" @click="openCompletion(record)">
+                        <i class="fa-solid fa-check"></i>
+                        <span>Завершить обслуживание</span>
+                      </button>
+                    </div>
                   </div>
                   <div class="record-mobile-actions">
                     <button type="button" class="action-btn" title="Редактировать" aria-label="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
@@ -642,7 +647,7 @@ watch(plannedRecords, (items) => {
 .status-pill { padding:.2rem .5rem; border-radius:999px; background:rgba(234,179,8,.14); color:#d5a92c; font-size:var(--text-xs); white-space:nowrap; }
 .work-count { flex:0 0 auto; color:var(--color-text-secondary); font-size:var(--text-xs); white-space:nowrap; }
 .record-actions { display:flex; align-items:center; gap:.25rem; }
-.record-mobile-actions { display:none; align-items:center; gap:.4rem; padding-top:.55rem; border-top:1px solid var(--color-border-light); }
+.record-mobile-actions { display:none; align-items:center; justify-content:center; gap:.4rem; width:100%; padding-top:.65rem; border-top:1px solid var(--color-border-light); }
 .action-btn { display:grid; place-items:center; width:2.1rem; height:2.1rem; flex:0 0 2.1rem; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-surface-secondary); color:var(--color-text-secondary); cursor:pointer; }
 .action-btn:hover { border-color:var(--color-brand); color:var(--color-brand); }
 .action-btn.danger { color:var(--color-danger); }
@@ -652,7 +657,11 @@ watch(plannedRecords, (items) => {
 .work-title { min-width:0; color:var(--color-text-primary); }
 .work-schedule { color:var(--color-text-secondary); }
 .work-cost { color:var(--color-text-primary); white-space:nowrap; }
-.record-footer { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding-top:.45rem; }
+.record-footer { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding-top:.55rem; }
+.complete-maintenance-wrap { display:flex; flex:1; justify-content:center; }
+.complete-maintenance-btn { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; min-height:2.35rem; padding:.45rem 1rem; border:1px solid color-mix(in srgb,var(--color-brand) 55%,var(--color-border)); border-radius:var(--radius-md); background:var(--color-brand-soft); color:var(--color-brand); font:inherit; font-size:var(--text-sm); font-weight:var(--fw-semibold); cursor:pointer; transition:background .15s ease,border-color .15s ease,transform .15s ease; }
+.complete-maintenance-btn:hover { border-color:var(--color-brand); background:color-mix(in srgb,var(--color-brand) 16%,var(--color-surface)); }
+.complete-maintenance-btn:active { transform:translateY(1px); }
 .record-comment { color:var(--color-text-secondary); font-size:var(--text-xs); }
 .side-card { display:flex; flex-direction:column; gap:.7rem; padding:var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); }
 .widget-title { display:flex; align-items:center; gap:.6rem; margin:0; font-size:var(--text-base); font-weight:var(--fw-semibold); }
@@ -701,7 +710,7 @@ watch(plannedRecords, (items) => {
 .status-completed { background:rgba(34,197,94,.14); color:#35bd78; }
 .work-check--completed { color:#35bd78; }
 .history-record-total { flex:0 0 auto; white-space:nowrap; font-size:var(--text-sm); }
-.history-actions { margin-left:.2rem; }
+.history-actions { margin-left:.2rem; justify-content:center; }
 .expense-chart { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.65rem; min-height:175px; padding-top:.35rem; }
 .expense-chart-scale { display:flex; flex-direction:column; justify-content:space-between; padding-bottom:1.4rem; color:var(--color-text-secondary); font-size:.65rem; white-space:nowrap; }
 .expense-chart-bars { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:.4rem; align-items:stretch; }
@@ -748,7 +757,7 @@ watch(plannedRecords, (items) => {
   .record-symbol { width:2.4rem; height:2.4rem; flex-basis:2.4rem; }
   .record-works { padding:0 .7rem .6rem 3.2rem; }
   .record-actions { display:none; }
-  .record-mobile-actions { display:flex; }
+  .record-mobile-actions { display:flex; justify-content:center; }
   .action-btn { width:2.45rem; height:2.45rem; flex-basis:2.45rem; }
   .plan-work { grid-template-columns:1.25rem minmax(0,1fr) auto; }
   .work-schedule { grid-column:2; grid-row:2; }
