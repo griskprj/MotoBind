@@ -194,14 +194,6 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
           </div>
         </div>
 
-        <div class="moto-card__controls">
-          <BaseButton variant="ghost" size="sm" icon-only title="Редактировать мотоцикл" aria-label="Редактировать мотоцикл" @click="isEditModalOpen = true">
-            <i class="fa-solid fa-pen" />
-          </BaseButton>
-          <BaseButton variant="ghost" size="sm" icon-only title="Удалить мотоцикл" aria-label="Удалить мотоцикл" @click="isDeleteConfirmOpen = true">
-            <i class="fa-solid fa-trash" />
-          </BaseButton>
-        </div>
       </div>
     </div>
   </BaseCard>
@@ -244,7 +236,7 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
   width: 100%;
   aspect-ratio: 16 / 9;
   flex-shrink: 0;
-  overflow: hidden;
+  overflow: visible;
   border-radius: var(--radius-md);
   background: var(--color-surface-secondary);
 }
@@ -351,15 +343,6 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
   color: var(--color-text);
   font-size: var(--text-sm);
   font-weight: var(--fw-semibold);
-}
-
-.moto-card__controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: auto;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border-light);
 }
 
 /* В режиме списка оставляем горизонтальную компоновку только на широких экранах. */
