@@ -35,6 +35,9 @@ function selectSystem(groupId: string) {
   activeZoneFilter.value = null
   activeSystemFilter.value = activeSystemFilter.value === groupId ? null : groupId
   symptomSearch.value = ''
+  results.value = []
+  hasDiagnosed.value = false
+  selectedRule.value = null
 }
 
 const DRIVE_TYPE_LABELS: Record<string, string> = {
