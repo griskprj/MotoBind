@@ -19,8 +19,8 @@ interface RefreshRequest {
   expiresAt: number
 }
 
-// Refresh tokens are rotated by Flask. Keep the result briefly so requests that
-// arrived with the same old cookie reuse the same rotation instead of racing it.
+// Flask rotates refresh tokens. Requests that arrived with the same old cookie
+// share one rotation result, including requests that arrive just after it settles.
 const refreshRequests = new Map<string, RefreshRequest>()
 const REFRESH_RESULT_TTL_MS = 10_000
 
@@ -29,27 +29,36 @@ function refreshTokens(
   baseURL: string,
   authPrefix: string,
 ): Promise<RefreshResult> {
-  const cached = refreshRequests.get(refreshToken)
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.promise
+  const now = Date.now()
+
+  for (const [token, request] of refreshRequests) {
+    if (request.expiresAt <= now) refreshRequests.delete(token)
   }
-  if (cached) refreshRequests.delete(refreshToken)
+
+  const cached = refreshRequests.get(refreshToken)
+  if (cached) return cached.promise
 
   const promise = $fetch<RefreshResult>(
     `${baseURL}${authPrefix}/refresh`,
     { method: 'POST', body: { refresh_token: refreshToken } },
   )
 
-  refreshRequests.set(refreshToken, {
+  const entry: RefreshRequest = {
     promise,
-    expiresAt: Date.now() + REFRESH_RESULT_TTL_MS,
-  })
+    expiresAt: now + REFRESH_RESULT_TTL_MS,
+  }
+  refreshRequests.set(refreshToken, entry)
 
-  // Failed refreshes must not remain cached. Successful results stay available
-  // for the short grace period to cover requests already in flight.
-  promise.catch(() => {
-    const current = refreshRequests.get(refreshToken)
-    if (current?.promise === promise) refreshRequests.delete(refreshToken)
+  // Failed refreshes are never cached. Keep successful results for a short
+  // grace period so already-in-flight requests can reuse the rotated tokens.
+  promise.then(() => {
+    if (refreshRequests.get(refreshToken) === entry) {
+      entry.expiresAt = Date.now() + REFRESH_RESULT_TTL_MS
+    }
+  }).catch(() => {
+    if (refreshRequests.get(refreshToken) === entry) {
+      refreshRequests.delete(refreshToken)
+    }
   })
 
   return promise
@@ -95,8 +104,8 @@ export async function backendRequest<T>(
         String(config.flaskAuthPrefix),
       )
     } catch (refreshError) {
-      // Only a definitive rejection means the session is no longer recoverable.
-      // Network errors and backend 5xx responses must not destroy valid cookies.
+      // Only a definitive rejection invalidates the session. Network errors
+      // and backend 5xx responses must not destroy otherwise valid cookies.
       const status = getErrorStatus(refreshError)
       if (status === 401 || status === 422) {
         clearAuthCookies(event)
@@ -105,14 +114,14 @@ export async function backendRequest<T>(
     }
 
     setAuthCookies(event, result.access_token, result.refresh_token)
-    // Keep this outside the refresh try/catch: a failed original request must
-    // not be mistaken for a failed refresh and must never clear fresh cookies.
+    // Keep the original request retry outside the refresh catch: its failure
+    // must not be mistaken for a failed refresh or clear newly issued cookies.
     return execute(result.access_token)
   }
 
   const accessToken = getAccessToken(event)
 
-  // The access cookie may be absent while the refresh cookie is still valid.
+  // The access cookie may be missing while the refresh cookie is still valid.
   if (!accessToken) {
     return renewAndExecute()
   }
