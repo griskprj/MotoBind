@@ -62,22 +62,11 @@ const nextMaintenance = computed(() => {
   return null
 })
 
-const lastMaintenance = computed(() => {
-  const completed = (props.motorcycle.maintenances || [])
-    .filter(m => m.status === 'completed')
-    .sort((a, b) => {
-      if (a.completed_mileage && b.completed_mileage) return b.completed_mileage - a.completed_mileage
-      return 0
-    })
-  return completed.length > 0 ? completed[0] : null
-})
-
-const plannedCount = computed(() => plannedMaintenances.value.length)
 const formatNumber = (val: number) => new Intl.NumberFormat('ru-RU').format(val)
 
 const nextMaintenanceText = computed(() => {
   const data = nextMaintenance.value
-  if (!data) return '—'
+  if (!data) return 'Не запланировано'
   if (data.isOverdue) return `просрочено на ${formatNumber(Math.abs(data.remaining))} км`
   return `через ${formatNumber(data.remaining)} км`
 })
@@ -92,6 +81,7 @@ const lastMaintenanceText = computed(() => {
 
 const isEditModalOpen = ref(false)
 const isDeleteConfirmOpen = ref(false)
+const isMenuOpen = ref(false)
 const deleting = ref(false)
 
 function onEditUpdated() {
@@ -130,6 +120,26 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
         <div v-else class="moto-card__image-placeholder">
           <i class="fa-solid fa-motorcycle"></i>
         </div>
+        <div class="moto-card__menu" @click.stop>
+          <button
+            type="button"
+            class="moto-card__menu-trigger"
+            title="Действия с мотоциклом"
+            aria-label="Действия с мотоциклом"
+            :aria-expanded="isMenuOpen"
+            @click="isMenuOpen = !isMenuOpen"
+          >
+            <i class="fa-solid fa-ellipsis" />
+          </button>
+          <div v-if="isMenuOpen" class="moto-card__menu-dropdown">
+            <button type="button" @click="isMenuOpen = false; isEditModalOpen = true">
+              <i class="fa-solid fa-pen" /> Редактировать
+            </button>
+            <button type="button" class="danger" @click="isMenuOpen = false; isDeleteConfirmOpen = true">
+              <i class="fa-solid fa-trash" /> Удалить
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="moto-card__content">
@@ -144,9 +154,6 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
               <span v-if="motorcycle.license_plate" class="plate">{{ motorcycle.license_plate }}</span>
             </p>
           </div>
-          <BaseBadge v-if="plannedCount > 0" variant="warning" size="sm">
-            {{ plannedCount }} {{ plannedCount === 1 ? 'задача' : plannedCount < 5 ? 'задачи' : 'задач' }}
-          </BaseBadge>
         </div>
 
         <div class="moto-card__stats">
@@ -157,30 +164,12 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
               <span class="stat-value">{{ formatNumber(currentMileage) }} км</span>
             </div>
           </div>
-          <div class="stat">
-            <i class="fa-solid fa-calendar stat-icon"></i>
-            <div>
-              <span class="stat-label">Следующее ТО</span>
-              <span class="stat-value">{{ nextMaintenanceText }}</span>
-            </div>
-          </div>
-          <div class="stat">
-            <i class="fa-solid fa-wrench stat-icon"></i>
-            <div>
-              <span class="stat-label">Последнее ТО</span>
-              <span class="stat-value">{{ lastMaintenanceText }}</span>
-            </div>
+          <div class="stat stat--next">
+            <i class="fa-regular fa-calendar stat-icon"></i>
+            <span class="stat-value">{{ nextMaintenanceText }}</span>
           </div>
         </div>
 
-        <div class="moto-card__controls">
-          <BaseButton variant="ghost" size="sm" icon-only title="Редактировать мотоцикл" aria-label="Редактировать мотоцикл" @click="isEditModalOpen = true">
-            <i class="fa-solid fa-pen" />
-          </BaseButton>
-          <BaseButton variant="ghost" size="sm" icon-only title="Удалить мотоцикл" aria-label="Удалить мотоцикл" @click="isDeleteConfirmOpen = true">
-            <i class="fa-solid fa-trash" />
-          </BaseButton>
-        </div>
       </div>
     </div>
   </BaseCard>
@@ -202,7 +191,7 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
 
 .moto-card {
   height: 100%;
-  overflow: hidden;
+  overflow: visible;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 
   &:hover {
@@ -223,7 +212,7 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
   width: 100%;
   aspect-ratio: 16 / 9;
   flex-shrink: 0;
-  overflow: hidden;
+  overflow: visible;
   border-radius: var(--radius-md);
   background: var(--color-surface-secondary);
 }
@@ -236,6 +225,14 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
   object-fit: cover;
   border-radius: inherit;
 }
+
+.moto-card__menu { position:absolute; top:var(--space-3); right:var(--space-3); z-index:2; }
+.moto-card__menu-trigger { display:grid; place-items:center; width:34px; height:34px; border:1px solid rgba(255,255,255,.16); border-radius:var(--radius-md); background:rgba(15,17,22,.72); color:#fff; cursor:pointer; backdrop-filter:blur(8px); }
+.moto-card__menu-trigger:hover { background:rgba(15,17,22,.92); }
+.moto-card__menu-dropdown { position:absolute; top:calc(100% + 6px); right:0; display:flex; flex-direction:column; min-width:176px; padding:5px; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); box-shadow:var(--shadow-lg); }
+.moto-card__menu-dropdown button { display:flex; align-items:center; gap:var(--space-2); width:100%; padding:10px 11px; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--color-text); text-align:left; font:inherit; font-size:var(--text-sm); cursor:pointer; }
+.moto-card__menu-dropdown button:hover { background:var(--color-surface-hover); }
+.moto-card__menu-dropdown button.danger { color:var(--color-danger); }
 
 .moto-card__image-placeholder {
   position: absolute;
@@ -290,18 +287,21 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
 .plate { font-family: var(--font-mono); text-transform: uppercase; }
 
 .moto-card__stats {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
-  padding: var(--space-3) 0;
+  padding: var(--space-3) 0 0;
   border-top: 1px solid var(--color-border-light);
 }
 
 .stat {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  min-width: 0;
 }
+.stat--next { border-left:1px solid var(--color-border-light); padding-left:var(--space-3); }
+.stat--next .stat-value { font-weight:var(--fw-medium); color:var(--color-text-secondary); }
 
 .stat-icon {
   width: 24px;
@@ -310,27 +310,11 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
   text-align: center;
 }
 
-.stat-label {
-  display: block;
-  color: var(--color-text-tertiary);
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-}
-
 .stat-value {
   display: block;
   color: var(--color-text);
   font-size: var(--text-sm);
   font-weight: var(--fw-semibold);
-}
-
-.moto-card__controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: auto;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border-light);
 }
 
 /* В режиме списка оставляем горизонтальную компоновку только на широких экранах. */
