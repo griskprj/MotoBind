@@ -33,11 +33,8 @@ function togglePlanStep(title: string) {
 }
 function selectSystem(groupId: string) {
   activeZoneFilter.value = null
+  activeSystemFilter.value = activeSystemFilter.value === groupId ? null : groupId
   symptomSearch.value = ''
-  const group = SYMPTOM_GROUPS.find(item => item.id === groupId)
-  if (!group) return
-  const first = symptomsByGroup(groupId)[0]
-  if (first) toggleSymptom(first.id)
 }
 
 const DRIVE_TYPE_LABELS: Record<string, string> = {
@@ -67,6 +64,7 @@ function toggleSymptom(id: string) {
 }
 
 const activeZoneFilter = ref<string | null>(null)
+const activeSystemFilter = ref<string | null>(null)
 
 const ZONE_LABELS: Record<string, string> = {
   engine: 'Двигатель',
@@ -95,7 +93,7 @@ const SYMPTOM_GROUP_BY_ZONE: Record<string, string> = {
 }
 
 const activeFilterGroupId = computed(() =>
-  activeZoneFilter.value ? SYMPTOM_GROUP_BY_ZONE[activeZoneFilter.value] || null : null,
+  activeSystemFilter.value || (activeZoneFilter.value ? SYMPTOM_GROUP_BY_ZONE[activeZoneFilter.value] || null : null),
 )
 const activeFilterGroupLabel = computed(() =>
   SYMPTOM_GROUPS.find(group => group.id === activeFilterGroupId.value)?.label || '',
@@ -187,6 +185,7 @@ const activeZones = computed(() => {
 })
 
 function onZoneClick(zoneId: string) {
+  activeSystemFilter.value = null
   activeZoneFilter.value = activeZoneFilter.value === zoneId ? null : zoneId
   results.value = []
   hasDiagnosed.value = false
@@ -195,6 +194,7 @@ function onZoneClick(zoneId: string) {
 
 function clearZoneFilter() {
   activeZoneFilter.value = null
+  activeSystemFilter.value = null
   results.value = []
   hasDiagnosed.value = false
   selectedRule.value = null
@@ -212,6 +212,7 @@ function runDiagnostics() {
 function reset() {
   selectedSymptoms.value = new Set()
   activeZoneFilter.value = null
+  activeSystemFilter.value = null
   answers.value = {}
   results.value = []
   hasDiagnosed.value = false
