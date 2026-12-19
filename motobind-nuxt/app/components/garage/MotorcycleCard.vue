@@ -72,12 +72,11 @@ const lastMaintenance = computed(() => {
   return completed.length > 0 ? completed[0] : null
 })
 
-const plannedCount = computed(() => plannedMaintenances.value.length)
 const formatNumber = (val: number) => new Intl.NumberFormat('ru-RU').format(val)
 
 const nextMaintenanceText = computed(() => {
   const data = nextMaintenance.value
-  if (!data) return '—'
+  if (!data) return 'Не запланировано'
   if (data.isOverdue) return `просрочено на ${formatNumber(Math.abs(data.remaining))} км`
   return `через ${formatNumber(data.remaining)} км`
 })
@@ -165,9 +164,6 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
               <span v-if="motorcycle.license_plate" class="plate">{{ motorcycle.license_plate }}</span>
             </p>
           </div>
-          <BaseBadge v-if="plannedCount > 0" variant="warning" size="sm">
-            {{ plannedCount }} {{ plannedCount === 1 ? 'задача' : plannedCount < 5 ? 'задачи' : 'задач' }}
-          </BaseBadge>
         </div>
 
         <div class="moto-card__stats">
@@ -178,19 +174,9 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
               <span class="stat-value">{{ formatNumber(currentMileage) }} км</span>
             </div>
           </div>
-          <div class="stat">
-            <i class="fa-solid fa-calendar stat-icon"></i>
-            <div>
-              <span class="stat-label">Следующее ТО</span>
-              <span class="stat-value">{{ nextMaintenanceText }}</span>
-            </div>
-          </div>
-          <div class="stat">
-            <i class="fa-solid fa-wrench stat-icon"></i>
-            <div>
-              <span class="stat-label">Последнее ТО</span>
-              <span class="stat-value">{{ lastMaintenanceText }}</span>
-            </div>
+          <div class="stat stat--next">
+            <i class="fa-regular fa-calendar stat-icon"></i>
+            <span class="stat-value">{{ nextMaintenanceText }}</span>
           </div>
         </div>
 
@@ -311,31 +297,27 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
 .plate { font-family: var(--font-mono); text-transform: uppercase; }
 
 .moto-card__stats {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
-  padding: var(--space-3) 0;
+  padding: var(--space-3) 0 0;
   border-top: 1px solid var(--color-border-light);
 }
 
 .stat {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  min-width: 0;
 }
+.stat--next { border-left:1px solid var(--color-border-light); padding-left:var(--space-3); }
+.stat--next .stat-value { font-weight:var(--fw-medium); color:var(--color-text-secondary); }
 
 .stat-icon {
   width: 24px;
   color: var(--color-brand);
   font-size: 18px;
   text-align: center;
-}
-
-.stat-label {
-  display: block;
-  color: var(--color-text-tertiary);
-  font-size: var(--text-xs);
-  text-transform: uppercase;
 }
 
 .stat-value {
