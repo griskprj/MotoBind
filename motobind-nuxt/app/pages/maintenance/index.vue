@@ -369,6 +369,7 @@ watch(plannedRecords, (items) => {
                   <div class="record-actions">
                     <button type="button" class="action-btn" title="Редактировать" aria-label="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
                     <button type="button" class="action-btn" title="Создать повтор" aria-label="Создать повтор" @click="duplicateRecord(record)"><i class="fa-regular fa-clone"></i></button>
+                    <button type="button" class="action-btn" title="Отменить" aria-label="Отменить обслуживание" @click="cancelRecord(record)"><i class="fa-solid fa-ban"></i></button>
                     <button type="button" class="action-btn danger" title="Удалить" aria-label="Удалить" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
                   </div>
                 </div>
@@ -383,6 +384,12 @@ watch(plannedRecords, (items) => {
                   <div class="record-footer">
                     <span v-if="record.comment" class="record-comment">{{ record.comment }}</span>
                     <BaseButton v-if="record.works.some(work => work.status !== 'completed')" size="sm" variant="primary" @click="openCompletion(record)">Завершить обслуживание</BaseButton>
+                  </div>
+                  <div class="record-mobile-actions">
+                    <button type="button" class="action-btn" title="Редактировать" aria-label="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="action-btn" title="Создать повтор" aria-label="Создать повтор" @click="duplicateRecord(record)"><i class="fa-regular fa-clone"></i></button>
+                    <button type="button" class="action-btn" title="Отменить" aria-label="Отменить обслуживание" @click="cancelRecord(record)"><i class="fa-solid fa-ban"></i></button>
+                    <button type="button" class="action-btn danger" title="Удалить" aria-label="Удалить" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
                   </div>
                 </div>
               </article>
@@ -511,6 +518,7 @@ watch(plannedRecords, (items) => {
 .status-pill { padding:.2rem .5rem; border-radius:999px; background:rgba(234,179,8,.14); color:#d5a92c; font-size:var(--text-xs); white-space:nowrap; }
 .work-count { flex:0 0 auto; color:var(--color-text-secondary); font-size:var(--text-xs); white-space:nowrap; }
 .record-actions { display:flex; align-items:center; gap:.25rem; }
+.record-mobile-actions { display:none; align-items:center; gap:.4rem; padding-top:.55rem; border-top:1px solid var(--color-border-light); }
 .action-btn { display:grid; place-items:center; width:2.1rem; height:2.1rem; flex:0 0 2.1rem; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-surface-secondary); color:var(--color-text-secondary); cursor:pointer; }
 .action-btn:hover { border-color:var(--color-brand); color:var(--color-brand); }
 .action-btn.danger { color:var(--color-danger); }
@@ -590,7 +598,8 @@ watch(plannedRecords, (items) => {
   .record-expand { order:0; }
   .record-symbol { width:2.4rem; height:2.4rem; flex-basis:2.4rem; }
   .record-works { padding:0 .7rem .6rem 3.2rem; }
-  .record-actions { width:100%; justify-content:flex-start; padding-top:.45rem; border-top:1px solid var(--color-border-light); }
+  .record-actions { display:none; }
+  .record-mobile-actions { display:flex; }
   .action-btn { width:2.45rem; height:2.45rem; flex-basis:2.45rem; }
   .plan-work { grid-template-columns:1.25rem minmax(0,1fr) auto; }
   .work-schedule { grid-column:2; grid-row:2; }
