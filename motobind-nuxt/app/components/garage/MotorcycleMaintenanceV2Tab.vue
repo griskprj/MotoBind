@@ -347,7 +347,7 @@ watch(() => props.motorcycle.id, () => {
                 </span>
                 <span class="work-cost">{{ work.cost.toLocaleString('ru-RU') }} ₽</span>
               </div>
-              <BaseButton v-if="work.status !== 'completed'" size="sm" variant="secondary" @click="openCompletion(record, work)">Выполнить</BaseButton>
+              <BaseButton v-if="work.status !== 'completed'" size="sm" variant="secondary" @click.stop="openCompletion(record, work)">Выполнить</BaseButton>
               <span v-else class="done-label"><i class="fa-solid fa-check"></i> Готово</span>
             </li>
           </ul>
@@ -379,8 +379,8 @@ watch(() => props.motorcycle.id, () => {
               </div>
               <span class="work-cost">{{ work.cost.toLocaleString('ru-RU') }} ₽</span>
               <div class="record-actions icon-actions">
-                <button type="button" class="icon-action" title="Изменить работу" aria-label="Изменить работу" @click="openCompletedWorkEdit(record, work)"><i class="fa-solid fa-pen"></i></button>
-                <button type="button" class="icon-action danger" title="Удалить работу" aria-label="Удалить работу" @click="deleteCompletedWork(record, work)"><i class="fa-solid fa-trash"></i></button>
+                <button type="button" class="icon-action" title="Изменить работу" aria-label="Изменить работу" @click.stop="openCompletedWorkEdit(record, work)"><i class="fa-solid fa-pen"></i></button>
+                <button type="button" class="icon-action danger" title="Удалить работу" aria-label="Удалить работу" @click.stop="deleteCompletedWork(record, work)"><i class="fa-solid fa-trash"></i></button>
               </div>
             </li>
           </ul>
