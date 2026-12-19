@@ -170,12 +170,14 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
         </div>
 
         <div class="moto-card__controls">
-          <BaseButton variant="ghost" size="sm" icon-only title="Редактировать мотоцикл" aria-label="Редактировать мотоцикл" @click="isEditModalOpen = true">
-            <i class="fa-solid fa-pen" />
-          </BaseButton>
-          <BaseButton variant="ghost" size="sm" icon-only title="Удалить мотоцикл" aria-label="Удалить мотоцикл" @click="isDeleteConfirmOpen = true">
-            <i class="fa-solid fa-trash" />
-          </BaseButton>
+          <div class="moto-card__actions">
+            <BaseButton variant="ghost" size="sm" icon-only title="Редактировать мотоцикл" aria-label="Редактировать мотоцикл" @click="isEditModalOpen = true">
+              <i class="fa-solid fa-pen" />
+            </BaseButton>
+            <BaseButton variant="ghost" size="sm" icon-only title="Удалить мотоцикл" aria-label="Удалить мотоцикл" @click="isDeleteConfirmOpen = true">
+              <i class="fa-solid fa-trash" />
+            </BaseButton>
+          </div>
         </div>
       </div>
     </div>
@@ -323,10 +325,16 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
 .moto-card__controls {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   margin-top: auto;
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-border-light);
+}
+
+.moto-card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* В режиме списка оставляем горизонтальную компоновку только на широких экранах. */
