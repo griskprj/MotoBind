@@ -101,9 +101,13 @@ const calendarDays = computed(() => {
   return [...Array(offset).fill(''), ...Array.from({ length: daysInMonth }, (_, index) =>
     [year, String(month + 1).padStart(2, '0'), String(index + 1).padStart(2, '0')].join('-'))]
 })
-const calendarRecords = computed(() => plannedRecords.value.filter(record => record.planned_date || record.works.some(work => work.planned_date)))
+const calendarRecords = computed(() => activeTab.value === 'history'
+  ? historyRecords.value.filter(record => record.completed_date)
+  : plannedRecords.value.filter(record => record.planned_date || record.works.some(work => work.planned_date)))
 function recordsForCalendarDay(day: string) {
-  return calendarRecords.value.filter(record => record.planned_date === day || record.works.some(work => work.planned_date === day))
+  return activeTab.value === 'history'
+    ? calendarRecords.value.filter(record => record.completed_date === day)
+    : calendarRecords.value.filter(record => record.planned_date === day || record.works.some(work => work.planned_date === day))
 }
 function changeCalendarMonth(offset: number) {
   calendarMonth.value = new Date(calendarMonth.value.getFullYear(), calendarMonth.value.getMonth() + offset, 1)
@@ -493,8 +497,30 @@ watch(plannedRecords, (items) => {
           <div class="filters-bar history-filters">
             <BaseSelect v-model="filterMotorcycleId" :options="motoOptions" class="filter-select" />
             <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input v-model="searchQuery" type="text" placeholder="Поиск по обслуживанию..." class="search-input" /><button v-if="searchQuery" type="button" class="clear-search" aria-label="Очистить поиск" @click="searchQuery = ''">×</button></div>
+            <div class="view-switch">
+              <button type="button" :class="{ active: planView === 'list' }" aria-label="Список" @click="planView = 'list'"><i class="fa-solid fa-list"></i></button>
+              <button type="button" :class="{ active: planView === 'calendar' }" aria-label="Календарь" @click="planView = 'calendar'"><i class="fa-regular fa-calendar"></i></button>
+            </div>
           </div>
-          <div class="history-timeline">
+          <div v-if="planView === 'calendar'" class="calendar-panel">
+            <header class="calendar-header">
+              <button type="button" class="action-btn" aria-label="Предыдущий месяц" @click="changeCalendarMonth(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+              <h3>{{ calendarTitle }}</h3>
+              <button type="button" class="action-btn" aria-label="Следующий месяц" @click="changeCalendarMonth(1)"><i class="fa-solid fa-chevron-right"></i></button>
+            </header>
+            <div class="calendar-grid">
+              <span v-for="weekday in ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']" :key="weekday" class="calendar-weekday">{{ weekday }}</span>
+              <div v-for="(day, index) in calendarDays" :key="day || 'blank-' + index" class="calendar-day" :class="{ 'calendar-day--empty': !day, 'calendar-day--today': day === localDateString(), 'calendar-day--has-events': day && recordsForCalendarDay(day).length }">
+                <template v-if="day">
+                  <span>{{ Number(day.slice(-2)) }}</span>
+                  <button v-for="record in recordsForCalendarDay(day)" :key="record.id" type="button" class="calendar-event" :title="record.title" @click="toggleRecord(record.id)">{{ record.title }}</button>
+                </template>
+              </div>
+            </div>
+            <p v-if="!calendarRecords.length" class="calendar-empty">В этом месяце пока нет завершённых обслуживаний.</p>
+            <p v-else class="calendar-hint">В календаре отображаются даты завершения обслуживания.</p>
+          </div>
+          <div v-else class="history-timeline">
             <div v-if="!historyGroups.length" class="empty-list">История обслуживания пока пуста.</div>
             <section v-for="group in historyGroups" :key="group.year" class="history-year-group">
               <header class="mileage-heading"><span class="mileage-pill">{{ group.year }}</span></header>
@@ -517,6 +543,7 @@ watch(plannedRecords, (items) => {
                       <button type="button" class="action-btn" title="Просмотр работ" aria-label="Просмотр работ" @click="toggleRecord(record.id)"><i class="fa-regular fa-eye"></i></button>
                       <button type="button" class="action-btn" title="Редактировать" aria-label="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
                       <button type="button" class="action-btn" title="Создать повтор" aria-label="Создать повтор" @click="duplicateRecord(record)"><i class="fa-regular fa-clone"></i></button>
+                      <button type="button" class="action-btn danger" title="Удалить обслуживание" aria-label="Удалить обслуживание" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
                     </div>
                     <strong class="history-record-total">{{ formatCost(recordCost(record)) }}</strong>
                   </div>
@@ -528,6 +555,12 @@ watch(plannedRecords, (items) => {
                       <strong class="work-cost">{{ formatCost(work.cost) }}</strong>
                     </div>
                     <div v-if="record.comment" class="record-footer"><span class="record-comment">{{ record.comment }}</span></div>
+                    <div class="record-mobile-actions history-mobile-actions">
+                      <button type="button" class="action-btn" title="Просмотр работ" aria-label="Просмотр работ" @click="toggleRecord(record.id)"><i class="fa-regular fa-eye"></i></button>
+                      <button type="button" class="action-btn" title="Редактировать" aria-label="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
+                      <button type="button" class="action-btn" title="Создать повтор" aria-label="Создать повтор" @click="duplicateRecord(record)"><i class="fa-regular fa-clone"></i></button>
+                      <button type="button" class="action-btn danger" title="Удалить обслуживание" aria-label="Удалить обслуживание" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
+                    </div>
                   </div>
                 </article>
               </div>
@@ -571,9 +604,9 @@ watch(plannedRecords, (items) => {
 .stat-card { display:flex; align-items:center; gap:var(--space-3); min-width:0; }
 .stat-icon { display:grid; place-items:center; width:3rem; height:3rem; flex:0 0 3rem; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:1.35rem; }
 .stat-card--danger .stat-icon { color:var(--color-danger); }
-.stat-info { display:flex; min-width:0; flex-direction:column; gap:.15rem; }
+.stat-info { display:flex; min-width:0; flex:1; flex-direction:column; gap:.15rem; }
 .stat-label { color:var(--color-text-secondary); font-size:var(--text-xs); }
-.stat-value { font-size:var(--text-xl); font-weight:var(--fw-bold); }
+.stat-value { font-size:var(--text-xl); font-weight:var(--fw-bold); overflow-wrap:anywhere; }
 .text-danger { color:var(--color-danger); }
 .tabs { display:flex; gap:var(--space-4); border-bottom:1px solid var(--color-border); }
 .tab-btn { display:flex; align-items:center; gap:.5rem; padding:.55rem .8rem; margin-bottom:-1px; border:0; border-bottom:2px solid transparent; background:none; color:var(--color-text-secondary); cursor:pointer; }
@@ -655,7 +688,7 @@ watch(plannedRecords, (items) => {
 .calendar-event { overflow:hidden; padding:.2rem .25rem; border-radius:3px; background:var(--color-brand-soft); color:var(--color-brand); text-overflow:ellipsis; white-space:nowrap; }
 .calendar-hint { margin-top:.7rem; }.calendar-empty { margin-top:.7rem; }
 .history-layout { display:flex; flex-direction:column; gap:var(--space-3); }
-.history-period { font-size:var(--text-sm); white-space:nowrap; }
+.history-period { font-size:var(--text-sm); white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
 .history-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:var(--space-4); align-items:start; }
 .history-main { display:flex; min-width:0; flex-direction:column; gap:var(--space-4); }
 .history-side { position:sticky; top:var(--space-4); }
@@ -707,6 +740,7 @@ watch(plannedRecords, (items) => {
   .history-side { position:static; }
   .history-actions { display:flex; order:4; flex-basis:100%; margin-left:3.1rem; }
   .history-filters { flex-wrap:wrap; }
+  .history-filters .view-switch { margin-left:auto; }
   .history-filters .search-box { display:block; flex-basis:100%; }
   .plan-record-main { gap:.45rem; padding:.65rem; }
   .record-summary { flex-basis:calc(100% - 5rem); }
@@ -741,6 +775,7 @@ watch(plannedRecords, (items) => {
   .history-period { font-size:.78rem; }
   .history-record-total { margin-left:auto; }
   .history-actions { display:none; }
+  .history-mobile-actions { display:flex; }
   .expense-chart-bars { gap:.2rem; }
   .expense-chart-scale { font-size:.58rem; }
   .calendar-day { min-height:3.5rem; }
