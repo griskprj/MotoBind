@@ -70,7 +70,7 @@ const completedWorks = computed(() => maintenanceRecords.value
   .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
   .slice(0, 3))
 
-const upcomingWorks = computed(() => maintenanceRecords.value
+const allUpcomingWorks = computed(() => maintenanceRecords.value
   .filter(record => record.status === 'planned' || record.status === 'in_progress')
   .flatMap(record => record.works
     .filter(work => work.status !== 'completed')
@@ -89,11 +89,13 @@ const upcomingWorks = computed(() => maintenanceRecords.value
     if (b.date) return 1
     return (a.mileage ?? Number.MAX_SAFE_INTEGER) - (b.mileage ?? Number.MAX_SAFE_INTEGER)
   })
-  .slice(0, 3))
+  )
+
+const upcomingWorks = computed(() => allUpcomingWorks.value.slice(0, 3))
 
 const motorcyclesCount = computed(() => motorcycles.value.length)
 const totalMileage = computed(() => motorcycles.value.reduce((sum, motorcycle) => sum + (motorcycle.mileage || 0), 0))
-const plannedTasksCount = computed(() => upcomingWorks.value.length)
+const plannedTasksCount = computed(() => allUpcomingWorks.value.length)
 const hasFreeSlots = computed(() => (slotBalance.value?.slots_available ?? 0) > 0)
 
 const formatNumber = (value: number) => new Intl.NumberFormat('ru-RU').format(value)
