@@ -135,8 +135,8 @@ onMounted(load)
 <template>
   <section class="templates-panel">
     <header class="templates-head">
-      <div class="templates-heading"><div class="templates-head-icon"><i class="fa-solid fa-layer-group"></i></div><div><h3>Шаблоны обслуживания</h3><p>Сохранённые типовые наборы работ для быстрого создания ТО.</p></div></div>
-      <BaseButton size="sm" variant="secondary" @click="openCreate"><i class="fa-solid fa-plus"></i> Создать шаблон</BaseButton>
+      <div class="templates-heading"><div class="templates-head-icon"><i class="fa-solid fa-layer-group"></i></div><div><h3>Шаблоны обслуживания</h3><p>Сохранённые типовые наборы работ.</p></div></div>
+      <button type="button" class="templates-all-link" @click="openCreate">Все шаблоны <i class="fa-solid fa-arrow-right"></i></button>
     </header>
     <div v-if="loading" class="templates-empty">Загружаем шаблоны…</div>
     <div v-else-if="!templates.length" class="templates-empty">Шаблонов пока нет. Создайте свой набор работ для быстрого планирования ТО.</div>
@@ -149,7 +149,7 @@ onMounted(load)
         <div class="template-actions">
           <button type="button" class="icon-action" title="Изменить шаблон" aria-label="Изменить шаблон" @click="openEdit(template)"><i class="fa-solid fa-pen"></i></button>
           <button type="button" class="icon-action danger" title="Удалить шаблон" aria-label="Удалить шаблон" @click="deleteTemplate(template)"><i class="fa-solid fa-trash"></i></button>
-          <BaseButton size="sm" variant="primary" @click="openApply(template)">Применить</BaseButton>
+          <button type="button" class="template-apply" @click="openApply(template)">Применить</button>
         </div>
       </article>
       <button type="button" class="template-create-card" @click="openCreate">
@@ -196,8 +196,9 @@ onMounted(load)
 .templates-head-icon { display:grid; place-items:center; width:2.5rem; height:2.5rem; flex:0 0 2.5rem; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:1.3rem; }
 .templates-head h3 { margin:0; font-size:1.05rem; }
 .templates-head p { margin:.3rem 0 0; color:var(--color-text-secondary); font-size:.85rem; }
+.templates-all-link { display:inline-flex; align-items:center; gap:.45rem; border:0; background:none; color:var(--color-brand); font:inherit; font-size:.85rem; font-weight:600; cursor:pointer; white-space:nowrap; }
 .template-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.8rem; }
-.template-card { display:flex; align-items:center; justify-content:space-between; gap:.75rem; min-height:76px; }
+.template-card { display:flex; align-items:center; justify-content:space-between; gap:.75rem; min-height:68px; }
 .template-card-copy { display:flex; flex-direction:column; gap:.3rem; min-width:0; }
 .template-card-copy h4 { margin:0; }
 .template-card-copy span { color:var(--color-text-secondary); font-size:.8rem; }
@@ -205,8 +206,8 @@ onMounted(load)
 .template-create-card i { font-size:1.3rem; }
 .template-create-card:hover { border-color:var(--color-brand); color:var(--color-brand); }
 .template-actions { display:flex; align-items:center; gap:.35rem; flex-wrap:nowrap; padding:0; border:0; }
-.template-actions :deep(.btn) { min-height:34px; padding:.4rem .65rem; font-size:.78rem; }
-.template-card { min-width:0; padding:1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); }
+.template-apply { border:0; background:none; color:var(--color-brand); font:inherit; font-size:.8rem; font-weight:600; cursor:pointer; white-space:nowrap; }
+.template-card { min-width:0; padding:.8rem .9rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); }
 .template-card h4 { margin:0 0 .25rem; font-size:.95rem; }
 .template-scope,.template-count { color:var(--color-text-secondary); font-size:.75rem; }
 .template-description { color:var(--color-text-secondary); font-size:.85rem; }
@@ -233,6 +234,19 @@ onMounted(load)
 .dialog-actions { justify-content:flex-end; }
 .apply-title { margin:0; color:var(--color-text-secondary); }
 @media(max-width:900px) { .template-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:700px) { .template-grid { grid-template-columns:1fr; } .template-card { align-items:center; } }
-@media(max-width:520px) { .templates-head { align-items:flex-start; flex-direction:column; } .work-fields { grid-template-columns:1fr; } }
+@media(max-width:700px) {
+  .templates-panel { padding:.9rem; }
+  .templates-head { align-items:center; }
+  .template-grid { display:flex; gap:.65rem; overflow-x:auto; padding-bottom:.25rem; scroll-snap-type:x mandatory; scrollbar-width:thin; }
+  .template-card { flex:0 0 min(72vw,245px); min-height:92px; align-items:center; scroll-snap-align:start; }
+  .template-create-card { flex:0 0 108px; min-height:92px; scroll-snap-align:start; }
+  .template-actions .icon-action.danger { display:none; }
+  .work-fields { grid-template-columns:1fr; }
+}
+@media(max-width:420px) {
+  .templates-heading { gap:.65rem; }
+  .templates-head-icon { width:2.2rem; height:2.2rem; flex-basis:2.2rem; }
+  .templates-head p { font-size:.78rem; }
+  .template-card { flex-basis:78vw; }
+}
 </style>
