@@ -21,7 +21,7 @@ const completingWork = ref<{ record: MaintenanceRecord; work: MaintenanceRecordW
 const today = new Date().toISOString().slice(0, 10)
 const editingCompletedWork = ref<{ record: MaintenanceRecord; work: MaintenanceRecordWork } | null>(null)
 const viewingRecord = ref<MaintenanceRecord | null>(null)
-const openMenuId = ref<number | null>(null)
+const openMenuId = ref<string | number | null>(null)
 const completedWorkForm = reactive({
   title: '',
   kind: 'other' as MaintenanceWorkInput['kind'],
@@ -160,6 +160,13 @@ function openEdit(record: MaintenanceRecord) {
 }
 function toggleRecordMenu(record: MaintenanceRecord) {
   openMenuId.value = openMenuId.value === record.id ? null : record.id
+}
+function workMenuKey(record: MaintenanceRecord, work: MaintenanceRecordWork) {
+  return `work-${record.id}-${work.id}`
+}
+function toggleWorkMenu(record: MaintenanceRecord, work: MaintenanceRecordWork) {
+  const key = workMenuKey(record, work)
+  openMenuId.value = openMenuId.value === key ? null : key
 }
 function closeRecordMenu() {
   openMenuId.value = null
@@ -334,15 +341,13 @@ watch(() => props.motorcycle.id, () => {
               <span v-else-if="record.planned_mileage != null"><i class="fa-solid fa-gauge"></i> {{ formatMileage(record.planned_mileage) }}</span>
             </div>
           </div>
-          <div class="record-quick-actions" @click.stop>
-            <button type="button" class="icon-action" title="Редактировать" aria-label="Редактировать работу" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
-            <button type="button" class="icon-action" title="Отметить выполненной" aria-label="Отметить работу выполненной" @click="openCompletion(record, work)"><i class="fa-regular fa-circle-check"></i></button>
-            <button type="button" class="icon-action danger" title="Удалить" aria-label="Удалить обслуживание" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
-            <div class="record-menu">
-              <button type="button" class="icon-action record-more" title="Другие действия" aria-label="Другие действия" :aria-expanded="openMenuId === record.id" @click="toggleRecordMenu(record)"><i class="fa-solid fa-ellipsis"></i></button>
-              <div v-if="openMenuId === record.id" class="record-menu-popover">
-                <button type="button" @click="closeRecordMenu(); cancelRecord(record)"><i class="fa-solid fa-ban"></i> Отменить</button>
-              </div>
+          <div class="record-menu" @click.stop>
+            <button type="button" class="icon-action record-more" title="Действия" aria-label="Действия с работой" :aria-expanded="openMenuId === workMenuKey(record, work)" @click="toggleWorkMenu(record, work)"><i class="fa-solid fa-ellipsis"></i></button>
+            <div v-if="openMenuId === workMenuKey(record, work)" class="record-menu-popover">
+              <button type="button" @click="closeRecordMenu(); openEdit(record)"><i class="fa-solid fa-pen"></i> Редактировать</button>
+              <button type="button" @click="closeRecordMenu(); openCompletion(record, work)"><i class="fa-regular fa-circle-check"></i> Отметить выполненной</button>
+              <button type="button" @click="closeRecordMenu(); cancelRecord(record)"><i class="fa-solid fa-ban"></i> Отменить обслуживание</button>
+              <button type="button" class="danger" @click="closeRecordMenu(); deleteRecord(record)"><i class="fa-solid fa-trash"></i> Удалить обслуживание</button>
             </div>
           </div>
         </article>
@@ -466,6 +471,8 @@ watch(() => props.motorcycle.id, () => {
 .record-card--interactive:hover { border-color:var(--color-brand); }
 .record-card--interactive:focus-visible { outline:2px solid var(--color-brand); outline-offset:2px; }
 .record-menu { position:relative; flex:0 0 auto; }
+.record-menu-popover { display:flex; flex-direction:column; }
+.record-menu-popover button { white-space:nowrap; }
 .record-menu-popover { position:absolute; z-index:20; top:calc(100% + .4rem); right:0; min-width:180px; padding:.35rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); box-shadow:0 10px 28px rgba(0,0,0,.28); }
 .record-menu-popover button { display:flex; align-items:center; gap:.65rem; width:100%; padding:.65rem .75rem; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--color-text); text-align:left; font:inherit; font-size:.85rem; cursor:pointer; }
 .record-menu-popover button:hover { background:var(--color-surface-secondary); }
@@ -521,7 +528,8 @@ watch(() => props.motorcycle.id, () => {
 .status--soon { background:color-mix(in srgb, var(--color-warning) 12%, transparent); color:var(--color-warning); }
 .status--progress { background:color-mix(in srgb, var(--color-brand) 12%, transparent); color:var(--color-brand); }
 .status--done,.done-label { color:var(--color-success); }
-.status--done { background:color-mix(in srgb, var(--color-success) 10%, transparent); }
+.status--done { display:inline-flex; align-items:center; justify-content:flex-start; gap:.35rem; line-height:1.2; background:transparent; padding:0; }
+.status--done i { display:block; flex:0 0 auto; line-height:1; font-size:.85em; }
 .record-meta { display:flex; flex-wrap:wrap; gap:.8rem; margin:.8rem 0; color:var(--color-text-secondary); font-size:.82rem; }
 .work-list { list-style:none; padding:0; margin:0; }
 .work-row { display:flex; align-items:center; gap:.7rem; padding:.65rem 0; border-top:1px solid var(--color-border); }
@@ -569,7 +577,5 @@ watch(() => props.motorcycle.id, () => {
 }
 @media(max-width:390px) {
   .record-symbol { display:none; }
-  .record-quick-actions { gap:.2rem; }
-  .record-quick-actions .icon-action { width:1.85rem; height:1.85rem; }
 }
 </style>
