@@ -84,11 +84,12 @@ const nextMaintenanceText = computed(() => {
   return item.due.date ? formatDate(item.due.date) : item.work.title
 })
 
-const driveTypeLabel = computed(() => ({
+const driveTypeLabels: Record<string, string> = {
   chain: 'Цепной',
   belt: 'Ременной',
   shaft: 'Карданный',
-}[props.motorcycle.drive_type || ''] || '—'))
+}
+const driveTypeLabel = computed(() => driveTypeLabels[props.motorcycle.drive_type || ''] || '—')
 
 async function loadMaintenance() {
   loadingMaintenance.value = true
