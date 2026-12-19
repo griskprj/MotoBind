@@ -204,7 +204,7 @@ async function onMotorcycleUpdated() {
           <span>задач по ТО</span>
         </div>
         <div class="garage-stat">
-          <strong>{{ upcomingWorks[0]?.date ? formatDate(upcomingWorks[0].date) : '—' }}</strong>
+          <strong>{{ upcomingWorks[0]?.date ? formatDate(upcomingWorks[0].date) : upcomingWorks[0]?.mileage != null ? `${formatNumber(upcomingWorks[0].mileage)} км` : '—' }}</strong>
           <span>ближайшее ТО</span>
         </div>
         <div class="garage-stat">
