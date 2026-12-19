@@ -230,6 +230,7 @@ onMounted(load)
 .work-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
 .dialog-actions { justify-content:flex-end; }
 .apply-title { margin:0; color:var(--color-text-secondary); }
-@media(max-width:900px) { .template-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }\n@media(max-width:700px) { .template-grid { grid-template-columns:1fr; } .template-card { align-items:flex-start; } }
+@media(max-width:900px) { .template-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:700px) { .template-grid { grid-template-columns:1fr; } .template-card { align-items:flex-start; } }
 @media(max-width:520px) { .templates-head { align-items:flex-start; flex-direction:column; } .work-fields { grid-template-columns:1fr; } }
 </style>
