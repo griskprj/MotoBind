@@ -4,124 +4,209 @@ import type { MaintenanceRecord } from '~/types/maintenance_v2'
 
 const props = defineProps<{ motorcycle: Motorcycle }>()
 const emit = defineEmits<{ updated: []; 'open-history': [] }>()
+
 const api = useApi()
+const mediaUrl = useMediaUrl()
 const records = ref<MaintenanceRecord[]>([])
 const loadingMaintenance = ref(true)
+
 const currentMileage = computed(() => props.motorcycle.mileage || 0)
+const motorcyclePhoto = computed(() => mediaUrl(props.motorcycle.photo_url) || '/hero-moto.webp')
 const activeRecords = computed(() => records.value.filter(record => record.status !== 'cancelled'))
 const plannedRecords = computed(() => activeRecords.value.filter(record => record.status !== 'completed'))
-const completedRecords = computed(() => activeRecords.value.filter(record => record.status === 'completed').sort((a,b) => (b.completed_date || '').localeCompare(a.completed_date || '')))
-const today = computed(() => { const d = new Date(); d.setHours(0,0,0,0); return d })
+const completedRecords = computed(() => activeRecords.value
+  .filter(record => record.status === 'completed')
+  .sort((a, b) => (b.completed_date || '').localeCompare(a.completed_date || '')))
+
+const today = computed(() => {
+  const date = new Date()
+  date.setHours(0, 0, 0, 0)
+  return date
+})
+
 function effectiveDue(record: MaintenanceRecord, work: MaintenanceRecord['works'][number]) {
   return {
     date: work.schedule_mode === 'custom' && work.planned_date ? work.planned_date : record.planned_date,
     mileage: work.schedule_mode === 'custom' && work.planned_mileage != null ? work.planned_mileage : record.planned_mileage,
   }
 }
-const plannedWorkItems = computed(() => plannedRecords.value.flatMap(record => record.works.filter(work => work.status !== 'completed').map(work => ({ record, work, due: effectiveDue(record, work) }))))
-const overdueCount = computed(() => plannedWorkItems.value.filter(({due}) => (due.date && new Date(due.date + 'T00:00:00') <= today.value) || (due.mileage != null && due.mileage < currentMileage.value)).length)
-const upcomingCount = computed(() => plannedWorkItems.value.filter(({due}) => {
-  const days = due.date ? Math.ceil((new Date(due.date + 'T00:00:00').getTime() - today.value.getTime()) / 86400000) : null
-  const km = due.mileage != null ? due.mileage - currentMileage.value : null
-  return (days != null && days > 0 && days <= 14) || (km != null && km > 0 && km <= 500)
-}).length)
-const yearSpend = computed(() => completedRecords.value.filter(record => (record.completed_date || '').startsWith(String(new Date().getFullYear()))).reduce((sum, record) => sum + (record.total_cost || 0), 0))
-const nextMaintenance = computed(() => plannedWorkItems.value.map(item => ({...item, dateTime: item.due.date ? new Date(item.due.date + 'T00:00:00').getTime() : Number.MAX_SAFE_INTEGER, mileageLeft: item.due.mileage != null ? item.due.mileage - currentMileage.value : Number.MAX_SAFE_INTEGER})).sort((a,b) => a.dateTime - b.dateTime || a.mileageLeft - b.mileageLeft)[0] || null)
+
+const plannedWorkItems = computed(() => plannedRecords.value.flatMap(record =>
+  record.works
+    .filter(work => work.status !== 'completed')
+    .map(work => ({ record, work, due: effectiveDue(record, work) })),
+))
+
+const overdueCount = computed(() => plannedWorkItems.value.filter(({ due }) =>
+  (due.date && new Date(due.date + 'T00:00:00') <= today.value)
+  || (due.mileage != null && due.mileage < currentMileage.value),
+).length)
+
+const yearSpend = computed(() => completedRecords.value
+  .filter(record => (record.completed_date || '').startsWith(String(new Date().getFullYear())))
+  .reduce((sum, record) => sum + (record.total_cost || 0), 0))
+
+const nextMaintenance = computed(() => plannedWorkItems.value
+  .map(item => ({
+    ...item,
+    dateTime: item.due.date ? new Date(item.due.date + 'T00:00:00').getTime() : Number.MAX_SAFE_INTEGER,
+    mileageLeft: item.due.mileage != null ? item.due.mileage - currentMileage.value : Number.MAX_SAFE_INTEGER,
+  }))
+  .sort((a, b) => a.dateTime - b.dateTime || a.mileageLeft - b.mileageLeft)[0] || null)
+
+const upcomingWorks = computed(() => plannedWorkItems.value
+  .map(item => ({
+    ...item,
+    mileageLeft: item.due.mileage != null ? item.due.mileage - currentMileage.value : null,
+  }))
+  .sort((a, b) => {
+    const aDate = a.due.date ? new Date(a.due.date + 'T00:00:00').getTime() : Number.MAX_SAFE_INTEGER
+    const bDate = b.due.date ? new Date(b.due.date + 'T00:00:00').getTime() : Number.MAX_SAFE_INTEGER
+    return aDate - bDate || (a.mileageLeft ?? Number.MAX_SAFE_INTEGER) - (b.mileageLeft ?? Number.MAX_SAFE_INTEGER)
+  })
+  .slice(0, 3))
+
+const latestWorks = computed(() => completedRecords.value.slice(0, 3))
 const formatNumber = (value: number) => new Intl.NumberFormat('ru-RU').format(value)
-const formatDate = (value?: string | null) => value ? new Date(value + 'T00:00:00').toLocaleDateString('ru-RU') : '—'
+const formatDate = (value?: string | null) => value
+  ? new Date(value + 'T00:00:00').toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  : '—'
+
 const nextMaintenanceText = computed(() => {
   const item = nextMaintenance.value
-  if (!item) return 'Нет планов'
+  if (!item) return 'Нет запланированных работ'
   if (item.due.date && new Date(item.due.date + 'T00:00:00') <= today.value) return 'Срок прошёл'
-  if (item.due.mileage != null && item.mileageLeft < 0) return `Просрочено на ${formatNumber(Math.abs(item.mileageLeft))} км`
-  if (item.due.date) return formatDate(item.due.date)
-  if (item.due.mileage != null) return `Через ${formatNumber(Math.max(0,item.mileageLeft))} км`
-  return item.work.title
+  if (item.due.mileage != null) {
+    const remaining = item.due.mileage - currentMileage.value
+    if (remaining < 0) return `Просрочено на ${formatNumber(Math.abs(remaining))} км`
+    return `Через ${formatNumber(remaining)} км`
+  }
+  return item.due.date ? formatDate(item.due.date) : item.work.title
 })
+
+const driveTypeLabel = computed(() => ({
+  chain: 'Цепной',
+  belt: 'Ременной',
+  shaft: 'Карданный',
+}[props.motorcycle.drive_type || ''] || '—'))
+
 async function loadMaintenance() {
   loadingMaintenance.value = true
-  try { records.value = await api.maintenanceV2.list(props.motorcycle.id) }
-  catch { records.value = [] }
-  finally { loadingMaintenance.value = false }
+  try {
+    records.value = await api.maintenanceV2.list(props.motorcycle.id)
+  } catch {
+    records.value = []
+  } finally {
+    loadingMaintenance.value = false
+  }
 }
+
 onMounted(loadMaintenance)
 watch(() => props.motorcycle.id, loadMaintenance)
 </script>
 
 <template>
   <div class="overview">
-    <div class="dashboard-top">
-      <div class="stats-grid">
-        <BaseCard padding="md" class="stat-card"><i class="fa-solid fa-calendar-check stat-icon"></i><div><span class="stat-label">Ближайшая работа</span><span class="stat-value">{{ loadingMaintenance ? '…' : nextMaintenanceText }}</span></div></BaseCard>
-        <BaseCard padding="md" class="stat-card"><i class="fa-solid fa-triangle-exclamation stat-icon"></i><div><span class="stat-label">Просрочено</span><span class="stat-value">{{ loadingMaintenance ? '…' : overdueCount }}</span><span class="stat-hint">работ</span></div></BaseCard>
-        <BaseCard padding="md" class="stat-card"><i class="fa-solid fa-clock stat-icon"></i><div><span class="stat-label">Скоро предстоит</span><span class="stat-value">{{ loadingMaintenance ? '…' : upcomingCount }}</span><span class="stat-hint">за 14 дней или 500 км</span></div></BaseCard>
-        <BaseCard padding="md" class="stat-card"><i class="fa-solid fa-wallet stat-icon"></i><div><span class="stat-label">Расходы за год</span><span class="stat-value">{{ loadingMaintenance ? '…' : `${formatNumber(yearSpend)} ₽` }}</span></div></BaseCard>
+    <div class="overview-top">
+      <div class="motorcycle-photo">
+        <img :src="motorcyclePhoto" :alt="motorcycle.name" loading="lazy">
       </div>
-      <MileageWidget :motorcycle-id="motorcycle.id" :current-mileage="currentMileage" :last-updated="motorcycle.mileage_updated_at" @updated="emit('updated')" />
+
+      <div class="stats-grid">
+        <BaseCard padding="md" class="stat-card">
+          <span class="stat-icon"><i class="fa-solid fa-gauge-high" /></span>
+          <div class="stat-copy">
+            <strong>{{ formatNumber(currentMileage) }} км</strong>
+            <span>Общий пробег</span>
+          </div>
+        </BaseCard>
+        <BaseCard padding="md" class="stat-card">
+          <span class="stat-icon"><i class="fa-regular fa-calendar-days" /></span>
+          <div class="stat-copy">
+            <strong>{{ loadingMaintenance ? '…' : nextMaintenanceText }}</strong>
+            <span>Ближайшая работа</span>
+          </div>
+        </BaseCard>
+        <BaseCard padding="md" class="stat-card">
+          <span class="stat-icon"><i class="fa-solid fa-wrench" /></span>
+          <div class="stat-copy">
+            <strong>{{ loadingMaintenance ? '…' : overdueCount }}</strong>
+            <span>Просроченных работ</span>
+          </div>
+        </BaseCard>
+        <BaseCard padding="md" class="stat-card">
+          <span class="stat-icon"><i class="fa-solid fa-wallet" /></span>
+          <div class="stat-copy">
+            <strong>{{ loadingMaintenance ? '…' : `${formatNumber(yearSpend)} ₽` }}</strong>
+            <span>Расходы за год</span>
+          </div>
+        </BaseCard>
+      </div>
     </div>
 
-    <!-- Ближайшие работы -->
-    <BaseCard padding="lg">
-      <div class="section-header">
-        <h2 class="section-title">Ближайшие работы</h2>
-        <BaseButton
-          variant="ghost"
-          @click="emit('open-history')"
-        >
-          Все задачи →
-        </BaseButton>
-      </div>
-      <div v-if="!plannedRecords.length" class="empty">Нет запланированных работ.</div>
-      <ul v-else class="work-list">
-        <li v-for="record in plannedRecords" :key="record.id" class="work-item">
-          <span class="work-title">{{ record.title }}</span>
-          <div class="work-meta">
-            <p v-if="record.planned_date" class="work-date">{{ formatDate(record.planned_date) }}</p>
-            <p v-if="record.planned_mileage != null" class="work-mileage">{{ formatNumber(record.planned_mileage) }} км</p>
+    <div class="overview-bottom">
+      <BaseCard padding="lg" class="info-panel">
+        <h2 class="panel-title">О мотоцикле</h2>
+        <dl class="specs-list">
+          <div class="spec-row"><dt>Модель</dt><dd>{{ motorcycle.name }}</dd></div>
+          <div class="spec-row"><dt>Год выпуска</dt><dd>{{ motorcycle.years || '—' }}</dd></div>
+          <div class="spec-row"><dt>Объём двигателя</dt><dd>{{ motorcycle.volume ? `${motorcycle.volume} см³` : '—' }}</dd></div>
+          <div class="spec-row"><dt>Тип привода</dt><dd>{{ driveTypeLabel }}</dd></div>
+          <div class="spec-row"><dt>VIN</dt><dd>{{ motorcycle.vin || '—' }}</dd></div>
+          <div class="spec-row"><dt>Госномер</dt><dd>{{ motorcycle.license_plate || '—' }}</dd></div>
+          <div class="spec-row spec-row--color">
+            <dt>Цвет</dt>
+            <dd><span class="color-swatch" :style="{ backgroundColor: motorcycle.color || 'transparent' }" :aria-label="motorcycle.color ? 'Цвет мотоцикла' : 'Цвет не указан'" /></dd>
           </div>
-        </li>
-      </ul>
-    </BaseCard>
+        </dl>
+      </BaseCard>
 
-    <!-- О мотоцикле -->
-    <BaseCard padding="lg">
-      <h2 class="section-title">О мотоцикле</h2>
-      <div class="specs-list">
-        <div class="spec-row"><span>Модель:</span> <strong>{{ motorcycle.name }}</strong></div>
-        <div class="spec-row"><span>Год выпуска:</span> <strong>{{ motorcycle.years || '—' }}</strong></div>
-        <div class="spec-row"><span>Объём двигателя:</span> <strong>{{ motorcycle.volume ? `${motorcycle.volume} см³` : '—' }}</strong></div>
-        <div class="spec-row"><span>Госномер:</span> <strong>{{ motorcycle.license_plate || '—' }}</strong></div>
-        <div class="spec-row"><span>VIN:</span> <strong>{{ motorcycle.vin || '—' }}</strong></div>
-        <div class="spec-row"><span>Цвет:</span> <div :style="`background-color: ${motorcycle.color};`" class="spec-row-color"></div></div>
-      </div>
-    </BaseCard>
+      <div class="overview-activity">
+        <BaseCard padding="lg" class="activity-panel">
+          <header class="panel-header">
+            <div class="panel-heading"><i class="fa-regular fa-calendar-days" /><h2 class="panel-title">Ближайшие работы</h2></div>
+            <button type="button" class="panel-link" @click="emit('open-history')">Все задачи <i class="fa-solid fa-arrow-right" /></button>
+          </header>
+          <div v-if="loadingMaintenance" class="panel-empty">Загружаем задачи…</div>
+          <div v-else-if="!upcomingWorks.length" class="panel-empty">Нет запланированных работ.</div>
+          <ul v-else class="activity-list">
+            <li v-for="item in upcomingWorks" :key="`${item.record.id}-${item.work.id}`" class="activity-item" @click="emit('open-history')">
+              <span class="activity-icon"><i class="fa-solid fa-oil-can" /></span>
+              <div class="activity-copy">
+                <strong>{{ item.work.title }}</strong>
+                <span>
+                  <template v-if="item.mileageLeft != null">Через {{ formatNumber(Math.max(0, item.mileageLeft)) }} км</template>
+                  <template v-if="item.mileageLeft != null && item.due.mileage != null"> <span class="meta-dot">•</span> </template>
+                  <template v-if="item.due.mileage != null">→ {{ formatNumber(item.due.mileage) }} км</template>
+                  <template v-else-if="item.due.date">{{ formatDate(item.due.date) }}</template>
+                </span>
+              </div>
+              <i class="fa-solid fa-chevron-right activity-chevron" />
+            </li>
+          </ul>
+        </BaseCard>
 
-    <!-- Последние работы -->
-    <BaseCard padding="lg">
-      <div class="section-header">
-        <h2 class="section-title">Последние работы</h2>
-        <BaseButton
-          variant="ghost"
-          @click="emit('open-history')"
-        >
-          Все задачи →
-        </BaseButton>
+        <BaseCard padding="lg" class="activity-panel">
+          <header class="panel-header">
+            <div class="panel-heading"><i class="fa-regular fa-clock" /><h2 class="panel-title">Последние работы</h2></div>
+            <button type="button" class="panel-link" @click="emit('open-history')">Вся история <i class="fa-solid fa-arrow-right" /></button>
+          </header>
+          <div v-if="loadingMaintenance" class="panel-empty">Загружаем историю…</div>
+          <div v-else-if="!latestWorks.length" class="panel-empty">Нет выполненных работ.</div>
+          <ul v-else class="activity-list">
+            <li v-for="record in latestWorks" :key="record.id" class="activity-item" @click="emit('open-history')">
+              <span class="activity-icon activity-icon--muted"><i class="fa-regular fa-circle-check" /></span>
+              <div class="activity-copy">
+                <strong>{{ record.title }}</strong>
+                <span>{{ formatDate(record.completed_date) }}<template v-if="record.completed_mileage"> <span class="meta-dot">•</span> {{ formatNumber(record.completed_mileage) }} км</template></span>
+              </div>
+              <i class="fa-solid fa-chevron-right activity-chevron" />
+            </li>
+          </ul>
+        </BaseCard>
       </div>
-      <div v-if="!completedRecords.length" class="empty">
-        Нет выполненных работ.
-      </div>
-      <ul v-else class="history-list">
-        <li v-for="m in completedRecords.slice(0, 3)" :key="m.id" class="history-item">
-          <div class="history-title">{{ m.title }}</div>
-          <div class="history-meta">
-            <span>{{ formatDate(m.completed_date) }}</span>
-            <span v-if="m.completed_mileage">{{ formatNumber(m.completed_mileage) }} км</span>
-          </div>
-        </li>
-      </ul>
-    </BaseCard>
+    </div>
 
-    <!-- Удаленеи модалка -->
     <MotorcycleDelete :motorcycle="motorcycle" />
   </div>
 </template>
@@ -129,228 +214,66 @@ watch(() => props.motorcycle.id, loadMaintenance)
 <style scoped lang="scss">
 @use '~/assets/styles/breakpoints' as *;
 
-.overview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+.overview { display:flex; flex-direction:column; gap:var(--space-5); min-width:0; }
+.overview-top { display:grid; grid-template-columns:minmax(0, .95fr) minmax(0, 1.45fr); gap:var(--space-4); align-items:stretch; }
+.motorcycle-photo { position:relative; min-width:0; min-height:220px; overflow:hidden; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface-secondary); }
+.motorcycle-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
+.stats-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
+.stat-card { display:flex; align-items:center; gap:var(--space-3); min-width:0; }
+.stat-icon { display:grid; place-items:center; width:60px; height:60px; flex:0 0 60px; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:25px; }
+.stat-copy { display:flex; min-width:0; flex-direction:column; gap:4px; }
+.stat-copy strong { overflow-wrap:anywhere; color:var(--color-text); font-size:var(--text-lg); font-weight:var(--fw-bold); line-height:1.2; }
+.stat-copy>span { color:var(--color-text-secondary); font-size:var(--text-sm); }
+
+.overview-bottom { display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.8fr); gap:var(--space-4); align-items:stretch; }
+.info-panel,.activity-panel { min-width:0; }
+.panel-title { margin:0; color:var(--color-text); font-size:var(--text-lg); font-weight:var(--fw-semibold); }
+.specs-list { display:flex; flex-direction:column; margin:var(--space-3) 0 0; }
+.spec-row { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); min-height:38px; padding:var(--space-2) 0; border-bottom:1px solid var(--color-border-light); font-size:var(--text-sm); }
+.spec-row:last-child { border-bottom:0; }
+.spec-row dt { color:var(--color-text-secondary); }
+.spec-row dd { margin:0; color:var(--color-text); font-weight:var(--fw-medium); text-align:right; }
+.color-swatch { display:block; width:34px; height:26px; border:1px solid var(--color-border); border-radius:6px; }
+
+.overview-activity { display:flex; min-width:0; flex-direction:column; gap:var(--space-4); }
+.panel-header { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-light); }
+.panel-heading { display:flex; align-items:center; gap:var(--space-3); min-width:0; }
+.panel-heading>i { color:var(--color-text-secondary); font-size:21px; }
+.panel-heading .panel-title { font-size:var(--text-base); }
+.panel-link { display:inline-flex; align-items:center; gap:var(--space-2); padding:0; border:0; background:transparent; color:var(--color-brand); font:inherit; font-size:var(--text-xs); white-space:nowrap; cursor:pointer; }
+.panel-link:hover { color:var(--color-brand-hover); }
+.activity-list { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
+.activity-item { display:flex; align-items:center; gap:var(--space-3); min-width:0; padding:var(--space-3) 0; border-bottom:1px solid var(--color-border-light); cursor:pointer; }
+.activity-item:last-child { padding-bottom:0; border-bottom:0; }
+.activity-icon { display:grid; place-items:center; width:48px; height:48px; flex:0 0 48px; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:20px; }
+.activity-icon--muted { color:var(--color-text-secondary); }
+.activity-copy { display:flex; min-width:0; flex:1; flex-direction:column; gap:4px; }
+.activity-copy strong { overflow:hidden; color:var(--color-text); font-size:var(--text-sm); font-weight:var(--fw-semibold); text-overflow:ellipsis; white-space:nowrap; }
+.activity-copy>span { color:var(--color-text-secondary); font-size:var(--text-xs); }
+.meta-dot { margin:0 5px; }
+.activity-chevron { display:none; color:var(--color-text-tertiary); }
+.panel-empty { padding:var(--space-4) 0; color:var(--color-text-secondary); font-size:var(--text-sm); }
+
+@media(max-width:900px) {
+  .overview-top { grid-template-columns:1fr; }
+  .motorcycle-photo { min-height:260px; aspect-ratio:16/7; }
+  .overview-bottom { grid-template-columns:1fr; }
 }
-
-/* Статистика */
-.dashboard-top {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-4);
-
-  @include lg-up {
-    grid-template-columns: 2fr 1fr;
-  }
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-3);
-  align-content: start;
-
-  @include sm-up {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.stat-icon {
-  font-size: 24px;
-  color: var(--color-brand);
-}
-
-.stat-label {
-  display: block;
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-  text-transform: uppercase;
-}
-
-.stat-hint { display:block; margin-top:2px; color:var(--color-text-tertiary); font-size:var(--text-xs); }
-
-.stat-value {
-  display: block;
-  font-size: var(--text-lg);
-  font-weight: var(--fw-semibold);
-  color: var(--color-text);
-}
-
-.progress-wrap {
-  flex: 1;
-}
-
-.progress-bar {
-  margin-top: var(--space-2);
-  height: 6px;
-  background: var(--color-surface-secondary);
-  border-radius: var(--radius-full);
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: var(--color-brand);
-  border-radius: var(--radius-full);
-}
-
-/* Ближайшие работы */
-.section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-3);
-}
-
-.section-title {
-  font-size: var(--text-lg);
-  font-weight: var(--fw-semibold);
-}
-
-.link {
-  font-size: var(--text-sm);
-  color: var(--color-brand);
-  text-decoration: none;
-  &:hover { text-decoration: underline; }
-}
-
-.work-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.work-item {
-  display: flex;
-  justify-content: space-between;
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border-light);
-  font-size: var(--text-sm);
-
-  &:last-child { border-bottom: none; }
-}
-
-.work-title {
-  color: var(--color-text);
-}
-
-.work-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-
-.work-date,
-.work-mileage {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 24px;
-  padding: 0 var(--space-2);
-  background-color: var(--color-surface-secondary);
-  border: 1px solid var(--color-border-light);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-secondary);
-  font-size: var(--text-xs);
-  font-family: var(--font-mono);
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.work-mileage {
-  color: var(--color-brand);
-}
-
-@media (max-width: 420px) {
-  .work-item {
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .work-meta {
-    width: 100%;
-  }
-
-  .work-mileage {
-    width: 100%;
-  }
-
-  .work-date {
-    width: 100%;
-  }
-}
-
-/* О мотоцикле */
-.specs-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.spec-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  padding: var(--space-1) 0;
-  border-bottom: 1px solid var(--color-border-light);
-
-  &:last-child { border-bottom: none; }
-  strong { color: var(--color-text); }
-}
-
-.spec-row-color {
-  width: 64px;
-  height: 32px;
-  border-radius: var(--radius-md);
-}
-
-/* История */
-.history-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.history-item {
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border-light);
-
-  &:last-child { border-bottom: none; }
-}
-
-.history-title {
-  font-weight: var(--fw-medium);
-}
-
-.history-meta {
-  display: flex;
-  gap: var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-  margin-top: var(--space-1);
-}
-
-.empty {
-  padding: var(--space-4);
-  text-align: center;
-  color: var(--color-text-tertiary);
-  background: var(--color-surface-secondary);
-  border-radius: var(--radius-md);
+@media(max-width:640px) {
+  .overview { gap:var(--space-4); }
+  .motorcycle-photo { min-height:0; aspect-ratio:1.65/1; }
+  .stats-grid { gap:var(--space-2); }
+  .stat-card { gap:var(--space-2); padding:var(--space-3); }
+  .stat-icon { width:46px; height:46px; flex-basis:46px; font-size:20px; }
+  .stat-copy strong { font-size:var(--text-base); }
+  .stat-copy>span { font-size:var(--text-xs); }
+  .info-panel,.activity-panel { padding:var(--space-4); }
+  .activity-item { gap:var(--space-2); }
+  .activity-icon { width:44px; height:44px; flex-basis:44px; }
+  .activity-chevron { display:block; }
+  .panel-header { align-items:center; }
+  .panel-heading { gap:var(--space-2); }
+  .panel-heading .panel-title { font-size:var(--text-sm); }
+  .panel-link { font-size:11px; }
 }
 </style>
