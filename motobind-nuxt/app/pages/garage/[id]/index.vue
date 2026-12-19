@@ -4,7 +4,6 @@ definePageMeta({ middleware: 'auth' })
 const route = useRoute()
 const router = useRouter()
 const api = useApi()
-const mediaUrl = useMediaUrl()
 const isEditModalOpen = ref(false)
 
 const id = computed(() => route.params.id as string)
@@ -32,11 +31,7 @@ async function onUpdated() {
   await refresh()
 }
 
-const heroBackground = computed(() => {
-  if (!motorcycle.value?.photo_url) return 'none'
-  const url = mediaUrl(motorcycle.value.photo_url)
-  return url ? `url(${url})` : 'none'
-})
+const heroBackground = computed(() => "url('/hero-moto.webp')")
 
 </script>
 
@@ -85,10 +80,10 @@ const heroBackground = computed(() => {
             </div>
             <div class="hero-actions">
               <NuxtLink :to="`/garage/${id}/export`" class="export-button">
-                <i class="fa-solid fa-file-arrow-down"></i> Экспорт PDF
+                <i class="fa-solid fa-file-arrow-down"></i><span>Экспорт PDF</span>
               </NuxtLink>
               <BaseButton variant="secondary" size="sm" @click="isEditModalOpen = true">
-                <i class="fa-solid fa-pen"></i> Редактировать
+                <i class="fa-solid fa-pen"></i><span>Редактировать</span>
               </BaseButton>
             </div>
           </div>
@@ -178,8 +173,9 @@ const heroBackground = computed(() => {
   overflow: hidden;
   display: flex;
   align-items: flex-end;
+  min-height: 178px;
   background-color: var(--color-surface-secondary);
-  background-image: linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.2));
+  background-image: linear-gradient(90deg, rgba(10, 10, 15, 0.94) 0%, rgba(10, 10, 15, 0.76) 42%, rgba(40, 20, 72, 0.34) 100%), linear-gradient(0deg, rgba(8, 8, 12, 0.5), transparent 70%);
 }
 
 .hero-overlay {
@@ -187,8 +183,11 @@ const heroBackground = computed(() => {
   width: 100%;
   color: #fff;
   display: flex;
+  min-height: 178px;
   flex-direction: column;
+  justify-content: space-between;
   gap: var(--space-2);
+  background: linear-gradient(90deg, rgba(10, 10, 15, 0.18), rgba(58, 25, 100, 0.18));
 }
 
 .back-link.light {
@@ -310,9 +309,14 @@ const heroBackground = computed(() => {
 
 /* Адаптив для шапки */
 @include md-down {
-  .hero-header { min-height: 200px; }
-  .hero-overlay { padding: var(--space-4); }
+  .hero-header { min-height: 190px; background-position: 62% center; }
+  .hero-overlay { min-height: 190px; padding: var(--space-4); }
   .hero-title { font-size: var(--text-2xl); }
-  .hero-content { flex-direction: column; align-items: flex-start; }
+  .hero-content { flex-direction:row; align-items:center; justify-content:space-between; }
+  .hero-actions { gap:var(--space-2); }
+  .hero-actions :deep(.btn), .export-button { width:42px; min-width:42px; height:42px; justify-content:center; padding:0; }
+  .hero-actions :deep(.btn__content > span) { display:none; }
+  .hero-actions .export-button span { display:none; }
+  .export-button { font-size:0; }
 }
 </style>
