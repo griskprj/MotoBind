@@ -3,6 +3,7 @@ import type { Motorcycle, Maintenance } from '~/types'
 
 const props = defineProps<{
   motorcycle: Motorcycle
+  view?: 'grid' | 'list'
 }>()
 
 const emit = defineEmits<{ updated: [] }>()
@@ -105,9 +106,15 @@ const lastMaintenanceText = computed(() => {
   return '—'
 })
 
+const isEditModalOpen = ref(false)
 const isMileageModalOpen = ref(false)
 const isDeleteConfirmOpen = ref(false)
 const deleting = ref(false)
+
+function onEditUpdated() {
+  isEditModalOpen.value = false
+  emit('updated')
+}
 
 async function onDelete() {
   deleting.value = true
@@ -130,7 +137,7 @@ const historyLink = computed(() => `/garage/${props.motorcycle.id}#history`)
 </script>
 
 <template>
-  <BaseCard padding="none" class="moto-card" :to="maintenanceLink">
+  <BaseCard padding="none" class="moto-card" :class="{ 'moto-card--list': view === 'list' }">
     <div class="moto-card__layout">
       <!-- Фото (слева) -->
       <div class="moto-card__image-wrap">
@@ -151,7 +158,7 @@ const historyLink = computed(() => `/garage/${props.motorcycle.id}#history`)
         <!-- Заголовок и бейджи -->
         <div class="moto-card__header">
           <div>
-            <h3 class="moto-card__name">{{ motorcycle.name }}</h3>
+            <NuxtLink :to="maintenanceLink" class="moto-card__name">{{ motorcycle.name }}</NuxtLink>
             <p class="moto-card__details">
               <span v-if="motorcycle.years">{{ motorcycle.years }}</span>
               <span v-if="motorcycle.years && motorcycle.volume" class="dot">•</span>
@@ -159,6 +166,10 @@ const historyLink = computed(() => `/garage/${props.motorcycle.id}#history`)
               <span v-if="motorcycle.license_plate" class="dot">•</span>
               <span v-if="motorcycle.license_plate" class="plate">{{ motorcycle.license_plate }}</span>
             </p>
+          </div>
+          <div class="moto-card__controls" @click.stop>
+            <BaseButton variant="ghost" size="sm" icon-only title="Редактировать мотоцикл" @click="isEditModalOpen = true"><i class="fa-solid fa-pen" /></BaseButton>
+            <BaseButton variant="ghost" size="sm" icon-only title="Удалить мотоцикл" @click="isDeleteConfirmOpen = true"><i class="fa-solid fa-trash" /></BaseButton>
           </div>
           <div class="moto-card__badges">
             <BaseBadge v-if="plannedCount > 0" variant="warning" size="sm">
@@ -206,6 +217,8 @@ const historyLink = computed(() => `/garage/${props.motorcycle.id}#history`)
       </div>
     </div>
   </BaseCard>
+  <EditMotorcycleModal v-if="isEditModalOpen" :motorcycle="motorcycle" @close="isEditModalOpen = false" @updated="onEditUpdated" />
+  <BaseConfirm v-if="isDeleteConfirmOpen" title="Удалить мотоцикл?" :message="`Вы уверены, что хотите удалить ${motorcycle.name}? Это действие необратимо.`" confirm-text="Удалить" :loading="deleting" @confirm="onDelete" @cancel="isDeleteConfirmOpen = false" />
 </template>
 
 <style scoped lang="scss">
@@ -281,7 +294,7 @@ const historyLink = computed(() => `/garage/${props.motorcycle.id}#history`)
   gap: var(--space-2);
 }
 
-.moto-card__name {
+.moto-card__name { display:block; text-decoration:none; &:hover { color:var(--color-brand); }
   font-size: var(--text-xl);
   font-weight: var(--fw-bold);
   color: var(--color-text);
@@ -306,6 +319,8 @@ const historyLink = computed(() => `/garage/${props.motorcycle.id}#history`)
   font-family: var(--font-mono);
   text-transform: uppercase;
 }
+
+.moto-card__controls { display:flex; gap:2px; flex-shrink:0; }
 
 /* Статистика */
 .moto-card__stats {
@@ -372,6 +387,11 @@ const historyLink = computed(() => `/garage/${props.motorcycle.id}#history`)
   border-radius: var(--radius-full);
   overflow: hidden;
 }
+
+.moto-card--list .moto-card__layout { flex-direction:row; align-items:stretch; }
+.moto-card--list .moto-card__image-wrap { width:180px; aspect-ratio:4/3; }
+.moto-card--list .moto-card__content { padding:var(--space-2) var(--space-3); gap:var(--space-2); }
+.moto-card--list .moto-card__stats { grid-template-columns:repeat(3,minmax(0,1fr)); padding:var(--space-2) 0; }
 
 .progress-fill {
   height: 100%;

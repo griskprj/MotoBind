@@ -31,6 +31,7 @@ const { data: slotBalance, refresh: refreshSlots } = await useAsyncData(
 )
 const purchasePending = ref(false)
 const paymentError = ref('')
+const motorcycleView = ref<'grid' | 'list'>('grid')
 
 async function buyMotorcycleSlot() {
   purchasePending.value = true
@@ -92,7 +93,7 @@ onMounted(async () => {
             <path d="M12 5v14M5 12h14" />
           </svg>
         </template>
-        Добавить
+        Добавить мотоцикл
       </BaseButton>
     </header>
 
@@ -103,20 +104,14 @@ onMounted(async () => {
         <p v-else>Первое место бесплатно. Дополнительное место — {{ slotBalance.price }} ₽ разово.</p>
         <p v-if="paymentError" class="slot-offer__error" role="alert">{{ paymentError }}</p>
       </div>
-      <BaseButton variant="secondary" :disabled="purchasePending" @click="buyMotorcycleSlot">
+      <BaseButton variant="secondary" :loading="purchasePending" :disabled="purchasePending" @click="buyMotorcycleSlot">
         {{ purchasePending ? 'Переходим к оплате…' : `Купить место · ${slotBalance.price} ₽` }}
       </BaseButton>
     </section>
 
-    <!-- Загрузка (скелетоны) -->
-    <div v-if="pending" class="garage-grid">
-      <BaseCard v-for="i in 2" :key="i" padding="none" class="skeleton-card">
-        <div class="skeleton-card__img"><BaseSkeleton height="100%" /></div>
-        <div class="skeleton-card__content">
-          <BaseSkeleton width="60%" height="24px" />
-          <BaseSkeleton width="40%" height="16px" />
-        </div>
-      </BaseCard>
+    <!-- Загрузка данных -->
+    <div v-if="pending" class="garage-loading">
+      <BaseLoadingOverlay label="Загружаем ваш гараж…" />
     </div>
 
     <!-- Ошибка -->
@@ -143,14 +138,15 @@ onMounted(async () => {
 
     <div v-else class="garage-body-wrapper">
       <!-- Статистика гаража -->
-      <GarageStatistics/>
+      <GarageStatistics :motorcycles="motorcycles" />
 
       <!-- Список мотоциклов -->
-      <div class="garage-grid">
+      <div class="motorcycles-toolbar"><h2>Мотоциклы <span>{{ motorcycles.length }}</span></h2><div class="view-switch"><BaseButton size="sm" :variant="motorcycleView === 'grid' ? 'primary' : 'ghost'" title="Карточками" @click="motorcycleView = 'grid'"><i class="fa-solid fa-grip" /></BaseButton><BaseButton size="sm" :variant="motorcycleView === 'list' ? 'primary' : 'ghost'" title="Списком" @click="motorcycleView = 'list'"><i class="fa-solid fa-list" /></BaseButton></div></div><div class="garage-grid" :class="{ 'garage-grid--list': motorcycleView === 'list' }">
         <MotorcycleCard
           v-for="moto in motorcycles"
           :key="moto.id"
           :motorcycle="moto"
+          :view="motorcycleView"
           @updated="refresh()"
         />
       </div>
@@ -219,8 +215,14 @@ onMounted(async () => {
   color: var(--color-danger) !important;
 }
 
-.garage-grid {
+.motorcycles-toolbar { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); margin:var(--space-2) 0; }
+.motorcycles-toolbar h2 { font-size:var(--text-lg); font-weight:var(--fw-semibold); }
+.motorcycles-toolbar h2 span { color:var(--color-text-tertiary); font-size:var(--text-sm); margin-left:var(--space-1); }
+.view-switch { display:flex; gap:2px; padding:3px; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); }
+.garage-grid { display:grid;
   gap: var(--space-4);
+
+  &.garage-grid--list { grid-template-columns:1fr; }
 
   @include sm-up {
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -245,6 +247,8 @@ onMounted(async () => {
   flex-direction: column;
   gap: var(--space-3);
 }
+
+.garage-loading { position:relative; min-height:280px; border:1px solid var(--color-border); border-radius:var(--radius-lg); overflow:hidden; }
 
 .garage-error {
   display: flex;
