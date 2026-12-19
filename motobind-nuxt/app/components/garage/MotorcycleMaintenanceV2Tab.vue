@@ -477,7 +477,10 @@ watch(() => props.motorcycle.id, () => {
 .record-symbol { display:grid; place-items:center; width:3.25rem; height:3.25rem; flex:0 0 3.25rem; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:1.35rem; }
 .record-main { flex:1; min-width:0; }
 .record-main h4 { margin:0 0 .35rem; font-size:.95rem; }
-.record-main .record-meta { margin:.45rem 0 0; }\n.records-section { padding:1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); }\n.records-section .section-head { padding-bottom:.75rem; border-bottom:1px solid var(--color-border); }\n.records-section .section-head h3 { display:flex; align-items:center; gap:.65rem; }
+.record-main .record-meta { margin:.45rem 0 0; }
+.records-section { padding:1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); }
+.records-section .section-head { padding-bottom:.75rem; border-bottom:1px solid var(--color-border); }
+.records-section .section-head h3 { display:flex; align-items:center; gap:.65rem; }
 .record-price { white-space:nowrap; font-size:.95rem; }
 .record-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
 .record-head h4 { margin:0 0 .35rem; font-size:.95rem; }
