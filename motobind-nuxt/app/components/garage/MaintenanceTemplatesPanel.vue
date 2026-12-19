@@ -192,7 +192,9 @@ onMounted(load)
 <style scoped lang="scss">
 .templates-panel { display:flex; flex-direction:column; gap:.9rem; padding:1rem 1.15rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); }
 .templates-head,.template-card-head,.works-title,.dialog-head,.dialog-actions { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
-.templates-heading { display:flex; align-items:center; gap:.9rem; min-width:0; }\n.templates-head-icon { display:grid; place-items:center; width:2.5rem; height:2.5rem; flex:0 0 2.5rem; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:1.3rem; }\n.templates-head h3 { margin:0; font-size:1.05rem; }
+.templates-heading { display:flex; align-items:center; gap:.9rem; min-width:0; }
+.templates-head-icon { display:grid; place-items:center; width:2.5rem; height:2.5rem; flex:0 0 2.5rem; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:1.3rem; }
+.templates-head h3 { margin:0; font-size:1.05rem; }
 .templates-head p { margin:.3rem 0 0; color:var(--color-text-secondary); font-size:.85rem; }
 .template-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.8rem; }
 .template-card { display:flex; align-items:center; justify-content:space-between; gap:.75rem; min-height:76px; }
