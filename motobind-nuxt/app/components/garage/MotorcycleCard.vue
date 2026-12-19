@@ -92,6 +92,7 @@ const lastMaintenanceText = computed(() => {
 
 const isEditModalOpen = ref(false)
 const isDeleteConfirmOpen = ref(false)
+const isMenuOpen = ref(false)
 const deleting = ref(false)
 
 function onEditUpdated() {
@@ -129,6 +130,26 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
         />
         <div v-else class="moto-card__image-placeholder">
           <i class="fa-solid fa-motorcycle"></i>
+        </div>
+        <div class="moto-card__menu" @click.stop>
+          <button
+            type="button"
+            class="moto-card__menu-trigger"
+            title="Действия с мотоциклом"
+            aria-label="Действия с мотоциклом"
+            :aria-expanded="isMenuOpen"
+            @click="isMenuOpen = !isMenuOpen"
+          >
+            <i class="fa-solid fa-ellipsis" />
+          </button>
+          <div v-if="isMenuOpen" class="moto-card__menu-dropdown">
+            <button type="button" @click="isMenuOpen = false; isEditModalOpen = true">
+              <i class="fa-solid fa-pen" /> Редактировать
+            </button>
+            <button type="button" class="danger" @click="isMenuOpen = false; isDeleteConfirmOpen = true">
+              <i class="fa-solid fa-trash" /> Удалить
+            </button>
+          </div>
         </div>
       </div>
 
@@ -236,6 +257,14 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
   object-fit: cover;
   border-radius: inherit;
 }
+
+.moto-card__menu { position:absolute; top:var(--space-3); right:var(--space-3); z-index:2; }
+.moto-card__menu-trigger { display:grid; place-items:center; width:34px; height:34px; border:1px solid rgba(255,255,255,.16); border-radius:var(--radius-md); background:rgba(15,17,22,.72); color:#fff; cursor:pointer; backdrop-filter:blur(8px); }
+.moto-card__menu-trigger:hover { background:rgba(15,17,22,.92); }
+.moto-card__menu-dropdown { position:absolute; top:calc(100% + 6px); right:0; display:flex; flex-direction:column; min-width:176px; padding:5px; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); box-shadow:var(--shadow-lg); }
+.moto-card__menu-dropdown button { display:flex; align-items:center; gap:var(--space-2); width:100%; padding:10px 11px; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--color-text); text-align:left; font:inherit; font-size:var(--text-sm); cursor:pointer; }
+.moto-card__menu-dropdown button:hover { background:var(--color-surface-hover); }
+.moto-card__menu-dropdown button.danger { color:var(--color-danger); }
 
 .moto-card__image-placeholder {
   position: absolute;
