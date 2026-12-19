@@ -104,20 +104,14 @@ onMounted(async () => {
         <p v-else>Первое место бесплатно. Дополнительное место — {{ slotBalance.price }} ₽ разово.</p>
         <p v-if="paymentError" class="slot-offer__error" role="alert">{{ paymentError }}</p>
       </div>
-      <BaseButton variant="secondary" :disabled="purchasePending" @click="buyMotorcycleSlot">
+      <BaseButton variant="secondary" :loading="purchasePending" :disabled="purchasePending" @click="buyMotorcycleSlot">
         {{ purchasePending ? 'Переходим к оплате…' : `Купить место · ${slotBalance.price} ₽` }}
       </BaseButton>
     </section>
 
-    <!-- Загрузка (скелетоны) -->
-    <div v-if="pending" class="garage-grid">
-      <BaseCard v-for="i in 2" :key="i" padding="none" class="skeleton-card">
-        <div class="skeleton-card__img"><BaseSkeleton height="100%" /></div>
-        <div class="skeleton-card__content">
-          <BaseSkeleton width="60%" height="24px" />
-          <BaseSkeleton width="40%" height="16px" />
-        </div>
-      </BaseCard>
+    <!-- Загрузка данных -->
+    <div v-if="pending" class="garage-loading">
+      <BaseLoadingOverlay label="Загружаем ваш гараж…" />
     </div>
 
     <!-- Ошибка -->
@@ -253,6 +247,8 @@ onMounted(async () => {
   flex-direction: column;
   gap: var(--space-3);
 }
+
+.garage-loading { position:relative; min-height:280px; border:1px solid var(--color-border); border-radius:var(--radius-lg); overflow:hidden; }
 
 .garage-error {
   display: flex;
