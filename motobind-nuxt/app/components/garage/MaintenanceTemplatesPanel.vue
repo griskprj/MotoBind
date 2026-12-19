@@ -142,17 +142,20 @@ onMounted(load)
     <div v-else-if="!templates.length" class="templates-empty">Шаблонов пока нет. Создайте свой набор работ для быстрого планирования ТО.</div>
     <div v-else class="template-grid">
       <article v-for="template in templates" :key="template.id" class="template-card">
-        <div class="template-card-head"><div><h4>{{ template.title }}</h4><span class="template-scope">{{ template.motorcycle_id == null ? 'Для всех мотоциклов' : 'Для этого мотоцикла' }}</span></div><span class="template-count">{{ template.works.length }} раб.</span></div>
-        <p v-if="template.description" class="template-description">{{ template.description }}</p>
-        <ul><li v-for="work in template.works" :key="work.id">{{ work.title }}</li></ul>
+        <div class="template-card-copy">
+          <h4>{{ template.title }}</h4>
+          <span>{{ template.works.length }} {{ template.works.length === 1 ? 'работа' : 'работ' }}</span>
+        </div>
         <div class="template-actions">
-          <div class="icon-actions">
-            <button type="button" class="icon-action" title="Изменить шаблон" aria-label="Изменить шаблон" @click="openEdit(template)"><i class="fa-solid fa-pen"></i></button>
-            <button type="button" class="icon-action danger" title="Удалить шаблон" aria-label="Удалить шаблон" @click="deleteTemplate(template)"><i class="fa-solid fa-trash"></i></button>
-          </div>
+          <button type="button" class="icon-action" title="Изменить шаблон" aria-label="Изменить шаблон" @click="openEdit(template)"><i class="fa-solid fa-pen"></i></button>
+          <button type="button" class="icon-action danger" title="Удалить шаблон" aria-label="Удалить шаблон" @click="deleteTemplate(template)"><i class="fa-solid fa-trash"></i></button>
           <BaseButton size="sm" variant="primary" @click="openApply(template)">Применить</BaseButton>
         </div>
       </article>
+      <button type="button" class="template-create-card" @click="openCreate">
+        <i class="fa-solid fa-plus"></i>
+        <span>Создать шаблон</span>
+      </button>
     </div>
 
     <div v-if="editorOpen" class="modal-backdrop" @click.self="editorOpen = false">
@@ -191,7 +194,16 @@ onMounted(load)
 .templates-head,.template-card-head,.works-title,.dialog-head,.dialog-actions { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
 .templates-head h3 { margin:0; font-size:1.05rem; }
 .templates-head p { margin:.3rem 0 0; color:var(--color-text-secondary); font-size:.85rem; }
-.template-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
+.template-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.8rem; }
+.template-card { display:flex; align-items:center; justify-content:space-between; gap:.75rem; min-height:76px; }
+.template-card-copy { display:flex; flex-direction:column; gap:.3rem; min-width:0; }
+.template-card-copy h4 { margin:0; }
+.template-card-copy span { color:var(--color-text-secondary); font-size:.8rem; }
+.template-create-card { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.45rem; min-height:76px; padding:1rem; border:1px dashed var(--color-border); border-radius:var(--radius-lg); background:transparent; color:var(--color-text-secondary); font:inherit; cursor:pointer; }
+.template-create-card i { font-size:1.3rem; }
+.template-create-card:hover { border-color:var(--color-brand); color:var(--color-brand); }
+.template-actions { display:flex; align-items:center; gap:.35rem; flex-wrap:nowrap; padding:0; border:0; }
+.template-actions :deep(.btn) { min-height:34px; padding:.4rem .65rem; font-size:.78rem; }
 .template-card { min-width:0; padding:1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); }
 .template-card h4 { margin:0 0 .25rem; font-size:.95rem; }
 .template-scope,.template-count { color:var(--color-text-secondary); font-size:.75rem; }
@@ -218,6 +230,7 @@ onMounted(load)
 .work-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
 .dialog-actions { justify-content:flex-end; }
 .apply-title { margin:0; color:var(--color-text-secondary); }
-@media(max-width:700px) { .template-grid { grid-template-columns:1fr; } }
+@media(max-width:900px) { .template-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:700px) { .template-grid { grid-template-columns:1fr; } .template-card { align-items:flex-start; } }
 @media(max-width:520px) { .templates-head { align-items:flex-start; flex-direction:column; } .work-fields { grid-template-columns:1fr; } }
 </style>
