@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Motorcycle } from '~/types'
-import type { MaintenanceRecord, MaintenanceRecordWork } from '~/types/maintenance_v2'
+import type { MaintenanceRecord } from '~/types/maintenance_v2'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -27,10 +27,10 @@ const { data: slotBalance, refresh: refreshSlots } = await useAsyncData(
     try {
       return await api.payments.motorcycleSlots()
     } catch {
-      return { motorcycles_count: 0, free_slots: 1, purchased_slots: 0, gifted_slots: 0, legacy_slots: 0, slots_total: 1, slots_available: 1, price: 49 }
+      return { motorcycles_count: 0, free_slots: 0, purchased_slots: 0, gifted_slots: 0, legacy_slots: 0, slots_total: 0, slots_available: 0, price: 49 }
     }
   },
-  { default: () => ({ motorcycles_count: 0, free_slots: 1, purchased_slots: 0, gifted_slots: 0, legacy_slots: 0, slots_total: 1, slots_available: 1, price: 49 }) },
+  { default: () => ({ motorcycles_count: 0, free_slots: 0, purchased_slots: 0, gifted_slots: 0, legacy_slots: 0, slots_total: 0, slots_available: 0, price: 49 }) },
 )
 
 const purchasePending = ref(false)
