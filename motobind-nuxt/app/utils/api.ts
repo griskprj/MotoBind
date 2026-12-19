@@ -1,4 +1,5 @@
 import type { ApiError } from '~/types'
+import { getHeader } from 'h3'
 
 /**
  * Базовый $fetch для всех запросов к бэкенду.
@@ -13,6 +14,19 @@ const baseFetch = $fetch.create({
   credentials: 'include',
   headers: {
     Accept: 'application/json',
+  },
+  onRequest({ options }) {
+    // Forward cookies during SSR to the internal Nuxt API proxy.
+    if (import.meta.server) {
+      const nuxtApp = useNuxtApp()
+      const event = nuxtApp.ssrContext?.event
+      if (event) {
+        const cookie = getHeader(event, 'cookie')
+        if (cookie) {
+          options.headers = { ...options.headers, cookie }
+        }
+      }
+    }
   },
 })
 
