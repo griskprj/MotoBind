@@ -662,7 +662,7 @@ watch(plannedRecords, (items) => {
 .history-timeline { display:flex; flex-direction:column; gap:.9rem; }
 .history-year-group { display:flex; flex-direction:column; gap:.4rem; }
 .history-year-records { display:flex; flex-direction:column; gap:.45rem; padding-left:.75rem; border-left:2px solid var(--color-border); }
-.history-year-records .plan-record { position:relative; }
+.history-year-records .plan-record { position:relative; overflow:visible; }
 .history-year-records .plan-record::before { content:""; position:absolute; left:-1.17rem; top:1.55rem; width:.55rem; height:.55rem; border:2px solid var(--color-surface); border-radius:50%; background:var(--color-brand); }
 .history-record .plan-record-main { padding:.65rem .7rem; }
 .status-completed { background:rgba(34,197,94,.14); color:#35bd78; }
@@ -705,6 +705,7 @@ watch(plannedRecords, (items) => {
   .work-count { margin-left:auto; }
   .history-layout { grid-template-columns:1fr; }
   .history-side { position:static; }
+  .history-actions { display:flex; order:4; flex-basis:100%; margin-left:3.1rem; }
   .history-filters { flex-wrap:wrap; }
   .history-filters .search-box { display:block; flex-basis:100%; }
   .plan-record-main { gap:.45rem; padding:.65rem; }
