@@ -107,7 +107,7 @@ const mockups = [
     <header class="landing-header">
       <div class="container header-inner">
         <NuxtLink to="/" class="wordmark" aria-label="MotoBind">
-          <span class="wordmark-mark">／</span><span>Moto</span><span class="wordmark-accent">Bind</span>
+          <span>Moto</span><span class="wordmark-accent">Bind</span>
         </NuxtLink>
 
         <nav class="main-nav" aria-label="Основная навигация">
@@ -142,7 +142,6 @@ const mockups = [
         <div class="hero-shade" aria-hidden="true"></div>
 
         <div class="container hero-content">
-          <p class="eyebrow hero-eyebrow"><span></span> МОТОЦИКЛЕТНАЯ ЭНЦИКЛОПЕДИЯ И ИНСТРУМЕНТАРИЙ</p>
           <h1 class="hero-title">
             ТВОЙ МОТОЦИКЛ.<br />
             ПОД ТВОИМ <span>КОНТРОЛЕМ.</span>
@@ -161,7 +160,6 @@ const mockups = [
               Каталог мануалов
             </NuxtLink>
           </div>
-          <a class="scroll-cue" href="#features">ЛИСТАЙТЕ ВНИЗ <i class="fa-solid fa-arrow-down"></i></a>
         </div>
       </section>
 
@@ -169,10 +167,8 @@ const mockups = [
         <div class="container">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">ВОЗМОЖНОСТИ</p>
-              <h2>ВСЁ ДЛЯ ТВОЕГО<br /><span>МОТОЦИКЛА.</span></h2>
+              <h2>ВСЁ ДЛЯ ТВОЕГО <span>МОТОЦИКЛА.</span></h2>
             </div>
-            <p class="section-intro">Четыре направления MotoBind — чтобы держать под контролем технику, знания и всё, что связано с мотоциклом.</p>
           </div>
 
           <div class="feature-list">
@@ -184,15 +180,11 @@ const mockups = [
                   :style="{ objectPosition: feature.imagePosition }"
                   loading="lazy"
                 />
-                <span class="feature-photo-number">{{ feature.number }} / 04</span>
               </NuxtLink>
               <div class="feature-copy">
                 <p class="feature-tag">{{ feature.tag }}</p>
                 <h3>{{ feature.title }}</h3>
                 <p>{{ feature.description }}</p>
-                <NuxtLink :to="feature.href" class="feature-more">
-                  Подробнее <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                </NuxtLink>
               </div>
             </article>
           </div>
@@ -209,7 +201,7 @@ const mockups = [
               <p>Полезные статьи, технические разборы, практические советы и новости проекта. Подписывайтесь, чтобы не пропускать новые материалы.</p>
             </div>
             <a class="telegram-link" href="https://t.me/MotoBind" target="_blank" rel="noopener noreferrer">
-              Перейти в канал <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              Перейти в канал
             </a>
           </div>
         </div>
@@ -219,10 +211,8 @@ const mockups = [
         <div class="container">
           <div class="section-heading interface-heading">
             <div>
-              <p class="eyebrow">ИНТЕРФЕЙС MOTOBIND</p>
-              <h2>ТВОЙ МОТОЦИКЛ.<br /><span>ВСЯ ИНФОРМАЦИЯ ПОД РУКОЙ.</span></h2>
+              <h2>ТВОЙ МОТОЦИКЛ. <br /> <span>ВСЯ ИНФОРМАЦИЯ ПОД РУКОЙ.</span></h2>
             </div>
-            <p class="section-intro">Посмотри, как устроен MotoBind. Все основные инструменты доступны с компьютера и смартфона.</p>
           </div>
 
           <div class="mockup-grid">
@@ -233,14 +223,12 @@ const mockups = [
                   :alt="mockup.alt"
                   loading="lazy"
                 />
-                <span class="mockup-index">{{ mockup.number }} / 06</span>
               </div>
               <div class="mockup-copy">
                 <div>
                   <h3>{{ mockup.title }}</h3>
                   <p>{{ mockup.description }}</p>
                 </div>
-                <span class="mockup-arrow" aria-hidden="true">↗</span>
               </div>
             </article>
           </div>
