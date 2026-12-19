@@ -93,7 +93,7 @@ onMounted(async () => {
             <path d="M12 5v14M5 12h14" />
           </svg>
         </template>
-        Добавить
+        Добавить мотоцикл
       </BaseButton>
     </header>
 
