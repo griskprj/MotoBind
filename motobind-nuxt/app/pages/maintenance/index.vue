@@ -787,7 +787,7 @@ watch(plannedRecords, (items) => {
   .history-period { font-size:.78rem; }
   .history-record-total { margin-left:auto; }
   .history-actions { display:none; }
-  .history-mobile-actions { display:flex; }
+  .history-mobile-actions { display:flex; flex-direction: row }
   .expense-chart-bars { gap:.2rem; }
   .expense-chart-scale { font-size:.58rem; }
   .calendar-day { min-height:3.5rem; }
