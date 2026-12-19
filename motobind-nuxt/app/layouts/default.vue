@@ -46,7 +46,9 @@ const { isLoading: isRouteLoading } = useLoadingIndicator()
 <style scoped lang="scss">
 @use '~/assets/styles/breakpoints' as *;
 
-.route-loading-overlay { position:fixed; inset:0; z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-3); background:color-mix(in srgb, var(--color-bg) 78%, transparent); backdrop-filter:blur(4px); color:var(--color-text-secondary); font-size:var(--text-sm); }\n\n.default-layout {
+.route-loading-overlay { position:fixed; inset:0; z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-3); background:color-mix(in srgb, var(--color-bg) 78%, transparent); backdrop-filter:blur(4px); color:var(--color-text-secondary); font-size:var(--text-sm); }
+
+.default-layout {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
