@@ -111,7 +111,7 @@ const isMileageModalOpen = ref(false)
 const isDeleteConfirmOpen = ref(false)
 const deleting = ref(false)
 
-async function onDelete() {
+function onEditUpdated() {\n  isEditModalOpen.value = false\n  emit('updated')\n}\n\nasync function onDelete() {
   deleting.value = true
   try {
     await api.motorcycle.remove(props.motorcycle.id)
@@ -212,7 +212,7 @@ const historyLink = computed(() => `/garage/${props.motorcycle.id}#history`)
       </div>
     </div>
   </BaseCard>
-  <EditMotorcycleModal v-if="isEditModalOpen" :motorcycle="motorcycle" @close="isEditModalOpen = false" @updated="isEditModalOpen = false" />
+  <EditMotorcycleModal v-if="isEditModalOpen" :motorcycle="motorcycle" @close="isEditModalOpen = false" @updated="onEditUpdated" />
   <BaseConfirm v-if="isDeleteConfirmOpen" title="Удалить мотоцикл?" :message="`Вы уверены, что хотите удалить ${motorcycle.name}? Это действие необратимо.`" confirm-text="Удалить" :loading="deleting" @confirm="onDelete" @cancel="isDeleteConfirmOpen = false" />
 </template>
 
