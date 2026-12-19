@@ -105,7 +105,7 @@ async function onDelete() {
     toast.success('Мотоцикл удалён')
     emit('updated')
   } catch (e) {
-    toast.error((e as any).message || 'Ошибка удаления')
+    toast.error(e instanceof Error ? e.message : 'Ошибка удаления')
   } finally {
     deleting.value = false
     isDeleteConfirmOpen.value = false
@@ -116,7 +116,7 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
 </script>
 
 <template>
-  <BaseCard padding="none" class="moto-card" :class="{ 'moto-card--list': view === 'list' }">
+  <BaseCard as="article" padding="none" class="moto-card" :class="{ 'moto-card--list': view === 'list' }">\n    <NuxtLink :to="maintenanceLink" class="moto-card__link" :aria-label="`Открыть ${motorcycle.name}`">\n      <span class="sr-only">Открыть {{ motorcycle.name }}</span>\n    </NuxtLink>
     <div class="moto-card__layout">
       <div class="moto-card__image-wrap">
         <img
@@ -134,7 +134,7 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
       <div class="moto-card__content">
         <div class="moto-card__header">
           <div class="moto-card__identity">
-            <NuxtLink :to="maintenanceLink" class="moto-card__name">{{ motorcycle.name }}</NuxtLink>
+            <h3 class="moto-card__name">{{ motorcycle.name }}</h3>
             <p class="moto-card__details">
               <span v-if="motorcycle.years">{{ motorcycle.years }}</span>
               <span v-if="motorcycle.years && motorcycle.volume" class="dot">•</span>
@@ -170,12 +170,14 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
         </div>
 
         <div class="moto-card__controls">
-          <BaseButton variant="ghost" size="sm" icon-only title="Редактировать мотоцикл" aria-label="Редактировать мотоцикл" @click="isEditModalOpen = true">
-            <i class="fa-solid fa-pen" />
-          </BaseButton>
-          <BaseButton variant="ghost" size="sm" icon-only title="Удалить мотоцикл" aria-label="Удалить мотоцикл" @click="isDeleteConfirmOpen = true">
-            <i class="fa-solid fa-trash" />
-          </BaseButton>
+          <div class="moto-card__actions">
+            <BaseButton variant="ghost" size="sm" icon-only title="Редактировать мотоцикл" aria-label="Редактировать мотоцикл" @click="isEditModalOpen = true">
+              <i class="fa-solid fa-pen" />
+            </BaseButton>
+            <BaseButton variant="ghost" size="sm" icon-only title="Удалить мотоцикл" aria-label="Удалить мотоцикл" @click="isDeleteConfirmOpen = true">
+              <i class="fa-solid fa-trash" />
+            </BaseButton>
+          </div>
         </div>
       </div>
     </div>
@@ -203,8 +205,35 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
 
   &:hover {
     border-color: var(--color-border-dark);
-    box-shadow: var(--shadow-md);
   }
+
+  &:focus-within {
+    border-color: var(--color-brand);
+  }
+}
+
+.moto-card__link {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: -3px;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .moto-card__layout {
@@ -321,12 +350,20 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
 }
 
 .moto-card__controls {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   margin-top: auto;
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-border-light);
+}
+
+.moto-card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* В режиме списка оставляем горизонтальную компоновку только на широких экранах. */
