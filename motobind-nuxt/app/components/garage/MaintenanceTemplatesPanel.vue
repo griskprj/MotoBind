@@ -147,9 +147,9 @@ onMounted(load)
           <span>{{ template.works.length }} {{ template.works.length === 1 ? 'работа' : 'работ' }}</span>
         </div>
         <div class="template-actions">
-          <button type="button" class="icon-action" title="Изменить шаблон" aria-label="Изменить шаблон" @click="openEdit(template)"><i class="fa-solid fa-pen"></i></button>
-          <button type="button" class="icon-action danger" title="Удалить шаблон" aria-label="Удалить шаблон" @click="deleteTemplate(template)"><i class="fa-solid fa-trash"></i></button>
-          <button type="button" class="template-apply" @click="openApply(template)">Применить</button>
+          <button type="button" class="icon-action" title="Изменить шаблон" aria-label="Изменить шаблон" @click="openEdit(template)"><i class="fa-solid fa-pen"></i><span>Изменить</span></button>
+          <button type="button" class="icon-action danger" title="Удалить шаблон" aria-label="Удалить шаблон" @click="deleteTemplate(template)"><i class="fa-solid fa-trash"></i><span>Удалить</span></button>
+          <button type="button" class="template-apply" @click="openApply(template)"><i class="fa-solid fa-plus"></i> Применить</button>
         </div>
       </article>
       <button type="button" class="template-create-card" @click="openCreate">
@@ -198,15 +198,16 @@ onMounted(load)
 .templates-head p { margin:.3rem 0 0; color:var(--color-text-secondary); font-size:.85rem; }
 .templates-all-link { display:inline-flex; align-items:center; gap:.45rem; border:0; background:none; color:var(--color-brand); font:inherit; font-size:.85rem; font-weight:600; cursor:pointer; white-space:nowrap; }
 .template-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.8rem; }
-.template-card { display:flex; align-items:center; justify-content:space-between; gap:.75rem; min-height:68px; }
+.template-card { display:flex; flex-direction:column; align-items:stretch; justify-content:space-between; gap:.85rem; min-height:104px; }
 .template-card-copy { display:flex; flex-direction:column; gap:.3rem; min-width:0; }
 .template-card-copy h4 { margin:0; }
 .template-card-copy span { color:var(--color-text-secondary); font-size:.8rem; }
 .template-create-card { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.45rem; min-height:76px; padding:1rem; border:1px dashed var(--color-border); border-radius:var(--radius-lg); background:transparent; color:var(--color-text-secondary); font:inherit; cursor:pointer; }
 .template-create-card i { font-size:1.3rem; }
 .template-create-card:hover { border-color:var(--color-brand); color:var(--color-brand); }
-.template-actions { display:flex; align-items:center; gap:.35rem; flex-wrap:nowrap; padding:0; border:0; }
-.template-apply { border:0; background:none; color:var(--color-brand); font:inherit; font-size:.8rem; font-weight:600; cursor:pointer; white-space:nowrap; }
+.template-actions { display:flex; align-items:center; justify-content:flex-start; gap:.45rem; flex-wrap:wrap; padding-top:.65rem; border:0; border-top:1px solid var(--color-border); }
+.template-actions .icon-action { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; width:auto; min-width:2.1rem; padding:0 .6rem; font-size:.78rem; }
+.template-apply { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; min-height:2.15rem; padding:0 .65rem; border:1px solid color-mix(in srgb, var(--color-brand) 35%, var(--color-border)); border-radius:var(--radius-md); background:color-mix(in srgb, var(--color-brand) 8%, transparent); color:var(--color-brand); font:inherit; font-size:.78rem; font-weight:600; cursor:pointer; white-space:nowrap; }
 .template-card { min-width:0; padding:.8rem .9rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); }
 .template-card h4 { margin:0 0 .25rem; font-size:.95rem; }
 .template-scope,.template-count { color:var(--color-text-secondary); font-size:.75rem; }
@@ -238,9 +239,11 @@ onMounted(load)
   .templates-panel { padding:.9rem; }
   .templates-head { align-items:center; }
   .template-grid { display:flex; gap:.65rem; overflow-x:auto; padding-bottom:.25rem; scroll-snap-type:x mandatory; scrollbar-width:thin; }
-  .template-card { flex:0 0 min(72vw,245px); min-height:92px; align-items:center; scroll-snap-align:start; }
-  .template-create-card { flex:0 0 108px; min-height:92px; scroll-snap-align:start; }
-  .template-actions .icon-action.danger { display:none; }
+  .template-card { flex:0 0 min(72vw,245px); min-height:132px; align-items:stretch; scroll-snap-align:start; }
+  .template-create-card { flex:0 0 108px; min-height:132px; scroll-snap-align:start; }
+  .template-actions { gap:.35rem; }
+  .template-actions .icon-action { flex:1 1 auto; }
+  .template-actions .template-apply { flex:1 1 100%; }
   .work-fields { grid-template-columns:1fr; }
 }
 @media(max-width:420px) {
@@ -248,5 +251,7 @@ onMounted(load)
   .templates-head-icon { width:2.2rem; height:2.2rem; flex-basis:2.2rem; }
   .templates-head p { font-size:.78rem; }
   .template-card { flex-basis:78vw; }
+  .template-actions .icon-action { flex:1 1 calc(50% - .2rem); }
+  .template-actions .template-apply { flex:1 1 100%; }
 }
 </style>
