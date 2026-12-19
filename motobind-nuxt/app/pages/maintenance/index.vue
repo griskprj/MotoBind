@@ -32,6 +32,50 @@ const completedWorksCount = computed(() => records.value
   .reduce((sum, record) => sum + record.works.filter(work => work.status === 'completed').length, 0))
 const allWorksCount = computed(() => records.value.reduce((sum, record) => sum + record.works.length, 0))
 const progressPercent = computed(() => allWorksCount.value ? Math.round(completedWorksCount.value / allWorksCount.value * 100) : 0)
+const completedRecords = computed(() => historyRecords.value)
+const historyWorkCount = computed(() => completedRecords.value.reduce((sum, record) => sum + record.works.filter(work => work.status === 'completed').length, 0))
+function recordCost(record: MaintenanceRecord) {
+  return record.total_cost || record.works.reduce((sum, work) => sum + (work.status === 'completed' ? work.cost || 0 : 0), 0)
+}
+const historyTotalCost = computed(() => completedRecords.value.reduce((sum, record) => sum + recordCost(record), 0))
+const historyAverageCost = computed(() => completedRecords.value.length ? Math.round(historyTotalCost.value / completedRecords.value.length) : 0)
+const historyPeriodLabel = computed(() => {
+  const dates = completedRecords.value.map(record => record.completed_date).filter((date): date is string => !!date).sort()
+  if (!dates.length) return 'Нет данных'
+  const first = new Date(dates[0] + 'T00:00:00')
+  const last = new Date(dates[dates.length - 1] + 'T00:00:00')
+  const monthYear = (date: Date) => date.toLocaleDateString('ru-RU', { month: 'short', year: 'numeric' })
+  return first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear()
+    ? monthYear(first)
+    : `${monthYear(first)} — ${monthYear(last)}`
+})
+const historyGroups = computed(() => {
+  const groups = new Map<string, MaintenanceRecord[]>()
+  for (const record of historyRecords.value) {
+    const year = record.completed_date?.slice(0, 4) || 'Без даты'
+    const list = groups.get(year) || []
+    list.push(record)
+    groups.set(year, list)
+  }
+  return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([year, items]) => ({ year, items }))
+})
+const historyMonthlyExpenses = computed(() => {
+  const months = Array.from({ length: 8 }, (_, index) => {
+    const date = new Date()
+    date.setDate(1)
+    date.setMonth(date.getMonth() - (7 - index))
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    return { key, label: date.toLocaleDateString('ru-RU', { month: 'short' }).replace('.', ''), value: 0 }
+  })
+  for (const record of completedRecords.value) {
+    if (!record.completed_date) continue
+    const month = months.find(item => item.key === record.completed_date!.slice(0, 7))
+    if (month) month.value += recordCost(record)
+  }
+  return months
+})
+const historyChartMax = computed(() => Math.max(1, ...historyMonthlyExpenses.value.map(item => item.value)))
+
 const plannedGroups = computed(() => {
   const groups = new Map<number | null, MaintenanceRecord[]>()
   for (const record of plannedRecords.value) {
@@ -91,7 +135,7 @@ async function duplicateRecord(record: MaintenanceRecord) {
       planned_date: record.planned_date,
       planned_mileage: record.planned_mileage,
       comment: record.comment,
-      work_ids: record.works.filter(work => work.status !== 'completed').map(work => work.id),
+      work_ids: (record.status === 'completed' ? record.works : record.works.filter(work => work.status !== 'completed')).map(work => work.id),
     })
     toast.success('Копия обслуживания создана')
     await loadRecords()
@@ -299,22 +343,18 @@ watch(plannedRecords, (items) => {
     </template>
     <template v-else>
       <div class="stats-grid">
-        <BaseCard padding="md" class="stat-card">
-          <div class="stat-icon"><i class="fa-regular fa-calendar"></i></div>
-          <div class="stat-info"><span class="stat-label">В плане</span><span class="stat-value">{{ allPlannedWorks.length }}</span></div>
-        </BaseCard>
-        <BaseCard padding="md" class="stat-card stat-card--danger">
-          <div class="stat-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
-          <div class="stat-info"><span class="stat-label">Просрочено</span><span class="stat-value text-danger">{{ overdueCount }}</span></div>
-        </BaseCard>
-        <BaseCard padding="md" class="stat-card">
-          <div class="stat-icon"><i class="fa-regular fa-circle-check"></i></div>
-          <div class="stat-info"><span class="stat-label">Выполнено за 12 мес.</span><span class="stat-value">{{ completedLast12m }}</span></div>
-        </BaseCard>
-        <BaseCard padding="md" class="stat-card">
-          <div class="stat-icon"><i class="fa-solid fa-coins"></i></div>
-          <div class="stat-info"><span class="stat-label">Расходы (план)</span><span class="stat-value">{{ formatCost(plannedCost) }}</span></div>
-        </BaseCard>
+        <template v-if="activeTab === 'planned'">
+          <BaseCard padding="md" class="stat-card"><div class="stat-icon"><i class="fa-regular fa-calendar"></i></div><div class="stat-info"><span class="stat-label">В плане</span><span class="stat-value">{{ allPlannedWorks.length }}</span></div></BaseCard>
+          <BaseCard padding="md" class="stat-card stat-card--danger"><div class="stat-icon"><i class="fa-solid fa-triangle-exclamation"></i></div><div class="stat-info"><span class="stat-label">Просрочено</span><span class="stat-value text-danger">{{ overdueCount }}</span></div></BaseCard>
+          <BaseCard padding="md" class="stat-card"><div class="stat-icon"><i class="fa-regular fa-circle-check"></i></div><div class="stat-info"><span class="stat-label">Выполнено за 12 мес.</span><span class="stat-value">{{ completedLast12m }}</span></div></BaseCard>
+          <BaseCard padding="md" class="stat-card"><div class="stat-icon"><i class="fa-solid fa-coins"></i></div><div class="stat-info"><span class="stat-label">Расходы (план)</span><span class="stat-value">{{ formatCost(plannedCost) }}</span></div></BaseCard>
+        </template>
+        <template v-else>
+          <BaseCard padding="md" class="stat-card"><div class="stat-icon"><i class="fa-regular fa-calendar-check"></i></div><div class="stat-info"><span class="stat-label">Всего обслуживаний</span><span class="stat-value">{{ completedRecords.length }}</span></div></BaseCard>
+          <BaseCard padding="md" class="stat-card"><div class="stat-icon"><i class="fa-solid fa-coins"></i></div><div class="stat-info"><span class="stat-label">Общие расходы</span><span class="stat-value">{{ formatCost(historyTotalCost) }}</span></div></BaseCard>
+          <BaseCard padding="md" class="stat-card"><div class="stat-icon"><i class="fa-solid fa-list-check"></i></div><div class="stat-info"><span class="stat-label">Выполнено работ</span><span class="stat-value">{{ historyWorkCount }}</span></div></BaseCard>
+          <BaseCard padding="md" class="stat-card"><div class="stat-icon"><i class="fa-regular fa-clock"></i></div><div class="stat-info"><span class="stat-label">Период</span><span class="stat-value history-period">{{ historyPeriodLabel }}</span></div></BaseCard>
+        </template>
       </div>
 
       <div class="tabs">
@@ -449,22 +489,73 @@ watch(plannedRecords, (items) => {
       </div>
 
       <div v-else class="history-layout">
-        <div class="filters-bar history-filters">
-          <BaseSelect v-model="filterMotorcycleId" :options="motoOptions" class="filter-select" />
-          <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input v-model="searchQuery" type="text" placeholder="Поиск по обслуживанию..." class="search-input" /></div>
+        <div class="history-main">
+          <div class="filters-bar history-filters">
+            <BaseSelect v-model="filterMotorcycleId" :options="motoOptions" class="filter-select" />
+            <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input v-model="searchQuery" type="text" placeholder="Поиск по обслуживанию..." class="search-input" /><button v-if="searchQuery" type="button" class="clear-search" aria-label="Очистить поиск" @click="searchQuery = ''">×</button></div>
+          </div>
+          <div class="history-timeline">
+            <div v-if="!historyGroups.length" class="empty-list">История обслуживания пока пуста.</div>
+            <section v-for="group in historyGroups" :key="group.year" class="history-year-group">
+              <header class="mileage-heading"><span class="mileage-pill">{{ group.year }}</span></header>
+              <div class="history-year-records">
+                <article v-for="record in group.items" :key="record.id" class="plan-record history-record" :class="{ expanded: expandedRecordIds.has(record.id) }">
+                  <div class="plan-record-main">
+                    <button type="button" class="record-expand" :aria-label="expandedRecordIds.has(record.id) ? 'Свернуть работы' : 'Показать работы'" @click="toggleRecord(record.id)"><i class="fa-solid fa-chevron-down"></i></button>
+                    <div class="record-symbol"><i class="fa-solid fa-wrench"></i></div>
+                    <button type="button" class="record-summary" @click="toggleRecord(record.id)">
+                      <strong>{{ record.title }}</strong>
+                      <span class="record-meta">
+                        <span><i class="fa-solid fa-motorcycle"></i> {{ motorcycleById.get(record.motorcycle_id)?.name || 'Мотоцикл' }}</span>
+                        <span><i class="fa-regular fa-calendar"></i> {{ formatDate(record.completed_date) }}</span>
+                        <span><i class="fa-solid fa-gauge-high"></i> {{ formatMileage(record.completed_mileage) || 'Пробег не указан' }}</span>
+                        <span class="status-pill status-completed">Выполнено</span>
+                      </span>
+                    </button>
+                    <span class="work-count">{{ record.works.length }} {{ record.works.length === 1 ? 'работа' : 'работы' }}</span>
+                    <div class="record-actions history-actions">
+                      <button type="button" class="action-btn" title="Просмотр работ" aria-label="Просмотр работ" @click="toggleRecord(record.id)"><i class="fa-regular fa-eye"></i></button>
+                      <button type="button" class="action-btn" title="Редактировать" aria-label="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
+                      <button type="button" class="action-btn" title="Создать повтор" aria-label="Создать повтор" @click="duplicateRecord(record)"><i class="fa-regular fa-clone"></i></button>
+                    </div>
+                    <strong class="history-record-total">{{ formatCost(recordCost(record)) }}</strong>
+                  </div>
+                  <div v-if="expandedRecordIds.has(record.id)" class="record-works">
+                    <div v-for="work in record.works" :key="work.id" class="plan-work">
+                      <span class="work-check work-check--completed"><i class="fa-solid fa-circle-check"></i></span>
+                      <span class="work-title">{{ work.title }}</span>
+                      <span class="work-schedule">{{ formatDate(work.completed_date) }}</span>
+                      <strong class="work-cost">{{ formatCost(work.cost) }}</strong>
+                    </div>
+                    <div v-if="record.comment" class="record-footer"><span class="record-comment">{{ record.comment }}</span></div>
+                  </div>
+                </article>
+              </div>
+            </section>
+          </div>
         </div>
-        <div class="history-list">
-          <div v-if="!historyRecords.length" class="empty-list">История обслуживания пока пуста.</div>
-          <article v-for="record in historyRecords" :key="record.id" class="history-record">
-            <div class="history-record-head">
-              <div class="record-symbol"><i class="fa-solid fa-wrench"></i></div>
-              <div class="history-record-copy"><strong>{{ record.title }}</strong><span>{{ motorcycleById.get(record.motorcycle_id)?.name || 'Мотоцикл' }} · {{ formatDate(record.completed_date) }} · {{ formatMileage(record.completed_mileage) }}</span></div>
-              <strong>{{ formatCost(record.total_cost) }}</strong>
-              <button type="button" class="action-btn" title="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
+        <aside class="side-col history-side">
+          <section class="side-card">
+            <h3 class="widget-title"><i class="fa-solid fa-chart-simple"></i> Сводка истории</h3>
+            <div class="summary-row"><span><i class="fa-solid fa-wrench"></i> Обслуживаний</span><strong>{{ completedRecords.length }}</strong></div>
+            <div class="summary-row"><span><i class="fa-solid fa-coins"></i> Общие расходы</span><strong>{{ formatCost(historyTotalCost) }}</strong></div>
+            <div class="summary-row"><span><i class="fa-solid fa-list-check"></i> Выполнено работ</span><strong>{{ historyWorkCount }}</strong></div>
+            <div class="summary-row"><span><i class="fa-solid fa-calculator"></i> Средняя стоимость</span><strong>{{ formatCost(historyAverageCost) }}</strong></div>
+          </section>
+          <section class="side-card expense-chart-card">
+            <h3 class="widget-title">Динамика расходов</h3>
+            <div v-if="historyTotalCost === 0" class="widget-empty">Нет данных о расходах за выбранный период.</div>
+            <div v-else class="expense-chart">
+              <div class="expense-chart-scale"><span>{{ formatCost(historyChartMax) }}</span><span>{{ formatCost(historyChartMax * .66) }}</span><span>{{ formatCost(historyChartMax * .33) }}</span><span>0 ₽</span></div>
+              <div class="expense-chart-bars">
+                <div v-for="month in historyMonthlyExpenses" :key="month.key" class="expense-month">
+                  <div class="expense-bar-track"><span class="expense-bar" :style="{ height: (month.value / historyChartMax * 100) + '%' }" :title="month.label + ': ' + formatCost(month.value)"></span></div>
+                  <span class="expense-month-label">{{ month.label }}</span>
+                </div>
+              </div>
             </div>
-            <div v-for="work in record.works" :key="work.id" class="plan-work"><span class="work-check"><i class="fa-solid fa-circle-check"></i></span><span class="work-title">{{ work.title }}</span><span class="work-schedule">{{ formatDate(work.completed_date) }}</span><strong class="work-cost">{{ formatCost(work.cost) }}</strong></div>
-          </article>
-        </div>
+          </section>
+        </aside>
       </div>
     </template>
   </div>
@@ -564,13 +655,32 @@ watch(plannedRecords, (items) => {
 .calendar-event { overflow:hidden; padding:.2rem .25rem; border-radius:3px; background:var(--color-brand-soft); color:var(--color-brand); text-overflow:ellipsis; white-space:nowrap; }
 .calendar-hint { margin-top:.7rem; }.calendar-empty { margin-top:.7rem; }
 .history-layout { display:flex; flex-direction:column; gap:var(--space-3); }
+.history-period { font-size:var(--text-sm); white-space:nowrap; }
+.history-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:var(--space-4); align-items:start; }
+.history-main { display:flex; min-width:0; flex-direction:column; gap:var(--space-4); }
+.history-side { position:sticky; top:var(--space-4); }
+.history-timeline { display:flex; flex-direction:column; gap:.9rem; }
+.history-year-group { display:flex; flex-direction:column; gap:.4rem; }
+.history-year-records { display:flex; flex-direction:column; gap:.45rem; padding-left:.75rem; border-left:2px solid var(--color-border); }
+.history-year-records .plan-record { position:relative; }
+.history-year-records .plan-record::before { content:""; position:absolute; left:-1.17rem; top:1.55rem; width:.55rem; height:.55rem; border:2px solid var(--color-surface); border-radius:50%; background:var(--color-brand); }
+.history-record .plan-record-main { padding:.65rem .7rem; }
+.status-completed { background:rgba(34,197,94,.14); color:#35bd78; }
+.work-check--completed { color:#35bd78; }
+.history-record-total { flex:0 0 auto; white-space:nowrap; font-size:var(--text-sm); }
+.history-actions { margin-left:.2rem; }
+.expense-chart { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.65rem; min-height:175px; padding-top:.35rem; }
+.expense-chart-scale { display:flex; flex-direction:column; justify-content:space-between; padding-bottom:1.4rem; color:var(--color-text-secondary); font-size:.65rem; white-space:nowrap; }
+.expense-chart-bars { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:.4rem; align-items:stretch; }
+.expense-month { display:flex; min-width:0; flex-direction:column; align-items:center; gap:.4rem; }
+.expense-bar-track { display:flex; width:100%; height:145px; align-items:flex-end; overflow:hidden; border-bottom:1px solid var(--color-border); background:repeating-linear-gradient(to top,transparent 0,transparent calc(33.33% - 1px),var(--color-border-light) calc(33.33% - 1px),var(--color-border-light) 33.33%); }
+.expense-bar { display:block; width:100%; border-radius:5px 5px 0 0; background:var(--color-brand); transition:height .2s ease; }
+.expense-month-label { color:var(--color-text-secondary); font-size:.65rem; text-transform:capitalize; }
+
 .history-filters .search-box { max-width:none; }
-.history-record { padding:.8rem; }
-.history-record-head { display:flex; align-items:center; gap:.7rem; }
-.history-record-copy { display:flex; flex:1; min-width:0; flex-direction:column; gap:.25rem; }
-.history-record-copy strong { font-size:var(--text-sm); }
-.history-record-copy span { color:var(--color-text-secondary); font-size:var(--text-xs); }
-.history-record>.plan-work { margin-left:3.3rem; }
+.history-record { padding:0; }
+.history-record .record-works { padding-left:4.1rem; }
+.history-record .plan-work { grid-template-columns:1.5rem minmax(0,1fr) minmax(6rem,auto) auto; }
 .empty-list { padding:var(--space-6); border:1px dashed var(--color-border); border-radius:var(--radius-md); color:var(--color-text-secondary); text-align:center; }
 .loading { display:flex; flex-direction:column; gap:var(--space-3); }
 @media(max-width:1100px) {
@@ -593,6 +703,10 @@ watch(plannedRecords, (items) => {
   .search-toggle { display:grid !important; }
   .record-actions { margin-left:auto; }
   .work-count { margin-left:auto; }
+  .history-layout { grid-template-columns:1fr; }
+  .history-side { position:static; }
+  .history-filters { flex-wrap:wrap; }
+  .history-filters .search-box { display:block; flex-basis:100%; }
   .plan-record-main { gap:.45rem; padding:.65rem; }
   .record-summary { flex-basis:calc(100% - 5rem); }
   .record-expand { order:0; }
@@ -623,8 +737,11 @@ watch(plannedRecords, (items) => {
   .record-meta .status-pill { display:none; }
   .record-summary>strong { white-space:normal; }
   .work-schedule { font-size:.68rem; }
-  .history-record-head { flex-wrap:wrap; }
-  .history-record-head>.action-btn { margin-left:auto; }
+  .history-period { font-size:.78rem; }
+  .history-record-total { margin-left:auto; }
+  .history-actions { display:none; }
+  .expense-chart-bars { gap:.2rem; }
+  .expense-chart-scale { font-size:.58rem; }
   .calendar-day { min-height:3.5rem; }
   .calendar-event { display:none; }
 }
