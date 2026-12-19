@@ -22,6 +22,85 @@ const sortAsc = ref(true)
 const editorMotorcycle = ref<Motorcycle | null>(null)
 const editingRecord = ref<MaintenanceRecord | null>(null)
 const completionRecord = ref<MaintenanceRecord | null>(null)
+const planView = ref<'list' | 'calendar'>('list')
+const mobileSearchOpen = ref(false)
+const expandedRecordIds = ref<Set<number>>(new Set())
+const calendarMonth = ref(new Date())
+const plannedCost = computed(() => allPlannedWorks.value.reduce((sum, { work }) => sum + (work.cost || 0), 0))
+const completedWorksCount = computed(() => records.value
+  .filter(record => record.status === 'completed' && record.completed_date && record.completed_date >= twelveMonthsAgo.value)
+  .reduce((sum, record) => sum + record.works.filter(work => work.status === 'completed').length, 0))
+const allWorksCount = computed(() => records.value.reduce((sum, record) => sum + record.works.length, 0))
+const progressPercent = computed(() => allWorksCount.value ? Math.round(completedWorksCount.value / allWorksCount.value * 100) : 0)
+const plannedGroups = computed(() => {
+  const groups = new Map<number | null, MaintenanceRecord[]>()
+  for (const record of plannedRecords.value) {
+    const mileage = record.planned_mileage ?? record.works
+      .map(work => work.schedule_mode === 'custom' ? work.planned_mileage : null)
+      .filter((value): value is number => value != null)
+      .sort((a, b) => a - b)[0] ?? null
+    const list = groups.get(mileage) || []
+    list.push(record)
+    groups.set(mileage, list)
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a ?? Number.MAX_SAFE_INTEGER) - (b ?? Number.MAX_SAFE_INTEGER))
+    .map(([mileage, items]) => ({ mileage, items }))
+})
+const calendarTitle = computed(() => calendarMonth.value.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }))
+const calendarDays = computed(() => {
+  const year = calendarMonth.value.getFullYear()
+  const month = calendarMonth.value.getMonth()
+  const firstDay = new Date(year, month, 1)
+  const offset = (firstDay.getDay() + 6) % 7
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  return [...Array(offset).fill(''), ...Array.from({ length: daysInMonth }, (_, index) =>
+    [year, String(month + 1).padStart(2, '0'), String(index + 1).padStart(2, '0')].join('-'))]
+})
+const calendarRecords = computed(() => plannedRecords.value.filter(record => record.planned_date || record.works.some(work => work.planned_date)))
+function recordsForCalendarDay(day: string) {
+  return calendarRecords.value.filter(record => record.planned_date === day || record.works.some(work => work.planned_date === day))
+}
+function changeCalendarMonth(offset: number) {
+  calendarMonth.value = new Date(calendarMonth.value.getFullYear(), calendarMonth.value.getMonth() + offset, 1)
+}
+function toggleRecord(recordId: number) {
+  const next = new Set(expandedRecordIds.value)
+  if (next.has(recordId)) next.delete(recordId)
+  else next.add(recordId)
+  expandedRecordIds.value = next
+}
+function workScheduleLabel(record: MaintenanceRecord, work: MaintenanceRecordWork) {
+  if (work.repeat_enabled) {
+    const parts = [
+      work.repeat_interval_km ? `Каждые ${formatMileage(work.repeat_interval_km)}` : '',
+      work.repeat_interval_days ? `Каждые ${work.repeat_interval_days} дн.` : '',
+    ].filter(Boolean)
+    return parts.join(' · ')
+  }
+  if (work.schedule_mode === 'custom') {
+    return work.planned_mileage != null ? formatMileage(work.planned_mileage) : formatDate(work.planned_date)
+  }
+  if (record.planned_mileage != null) return '—'
+  return record.planned_date ? formatDate(record.planned_date) : '—'
+}
+async function duplicateRecord(record: MaintenanceRecord) {
+  try {
+    await api.maintenanceV2.repeat(record.id, {
+      title: record.title,
+      planned_date: record.planned_date,
+      planned_mileage: record.planned_mileage,
+      comment: record.comment,
+      work_ids: record.works.filter(work => work.status !== 'completed').map(work => work.id),
+    })
+    toast.success('Копия обслуживания создана')
+    await loadRecords()
+    await refresh()
+  } catch (duplicateError: any) {
+    toast.error(duplicateError?.data?.message || duplicateError?.message || 'Не удалось создать копию обслуживания')
+  }
+}
+
 
 const motoOptions = computed(() => [
   { value: 'all', label: 'Все мотоциклы' },
@@ -184,36 +263,26 @@ async function deleteRecord(record: MaintenanceRecord) {
   }
 }
 watch(motorcycles, () => { void loadRecords() }, { immediate: true })
+watch(plannedRecords, (items) => {
+  if (!expandedRecordIds.value.size && items.length) expandedRecordIds.value = new Set([items[0].id])
+}, { immediate: true })
 </script>
 
 <template>
-  <div class="center-page">
+  <div class="center-page maintenance-center">
     <header class="page-header">
       <div>
         <h1 class="page-title">Центр обслуживания</h1>
         <p class="page-subtitle">Планируйте обслуживание и ведите единую историю работ</p>
       </div>
-      <BaseButton v-if="motorcycles?.length" variant="primary" @click="openCreate">
+      <BaseButton v-if="motorcycles?.length" variant="primary" class="new-maintenance" @click="openCreate">
         <template #icon><i class="fa-solid fa-layer-group"></i></template>
         Новое обслуживание
       </BaseButton>
     </header>
 
-    <MaintenanceRecordModal
-      v-if="editorMotorcycle"
-      :motorcycle="editorMotorcycle"
-      :record="editingRecord"
-      @close="closeEditor"
-      @saved="onSaved"
-    />
-
-    <MaintenanceCompletionModal
-      v-if="completionRecord"
-      :record="completionRecord"
-      :motorcycle="motorcycleById.get(completionRecord.motorcycle_id)!"
-      @close="closeCompletion"
-      @completed="onCompleted"
-    />
+    <MaintenanceRecordModal v-if="editorMotorcycle" :motorcycle="editorMotorcycle" :record="editingRecord" @close="closeEditor" @saved="onSaved" />
+    <MaintenanceCompletionModal v-if="completionRecord" :record="completionRecord" :motorcycle="motorcycleById.get(completionRecord.motorcycle_id)!" @close="closeCompletion" @completed="onCompleted" />
 
     <div v-if="pending || recordsLoading" class="loading">
       <BaseSkeleton height="80px" rounded />
@@ -244,192 +313,310 @@ watch(motorcycles, () => { void loadRecords() }, { immediate: true })
         </BaseCard>
         <BaseCard padding="md" class="stat-card">
           <div class="stat-icon"><i class="fa-solid fa-coins"></i></div>
-          <div class="stat-info"><span class="stat-label">Расходы</span><span class="stat-value text-success">{{ formatCost(totalCost) }}</span></div>
+          <div class="stat-info"><span class="stat-label">Расходы (план)</span><span class="stat-value">{{ formatCost(plannedCost) }}</span></div>
         </BaseCard>
       </div>
 
-      <div class="main-layout">
+      <div class="tabs">
+        <button class="tab-btn" :class="{ 'tab-btn--active': activeTab === 'planned' }" @click="activeTab = 'planned'">
+          План <span class="badge">{{ plannedRecords.length }}</span>
+        </button>
+        <button class="tab-btn" :class="{ 'tab-btn--active': activeTab === 'history' }" @click="activeTab = 'history'">
+          История <span class="badge">{{ historyRecords.length }}</span>
+        </button>
+      </div>
+
+      <div v-if="activeTab === 'planned'" class="main-layout plan-layout">
         <div class="main-col">
           <div class="filters-bar">
             <BaseSelect v-model="filterMotorcycleId" :options="motoOptions" class="filter-select" />
-            <div class="search-box">
+            <div class="search-box" :class="{ 'search-box--mobile-open': mobileSearchOpen }">
               <i class="fa-solid fa-magnifying-glass"></i>
-              <input v-model="searchQuery" type="text" placeholder="Поиск по обслуживанию и работам..." class="search-input" />
+              <input v-model="searchQuery" type="text" placeholder="Поиск по обслуживанию..." class="search-input" />
+              <button v-if="searchQuery" type="button" class="clear-search" aria-label="Очистить поиск" @click="searchQuery = ''">×</button>
             </div>
-            <button v-if="activeTab === 'planned'" class="btn-sort" @click="sortAsc = !sortAsc">
-              <i class="fa-solid fa-arrow-down-up-across-line"></i> {{ sortAsc ? 'По возрастанию' : 'По убыванию' }}
-            </button>
+            <div class="view-switch">
+              <button type="button" class="search-toggle" aria-label="Поиск" @click="mobileSearchOpen = !mobileSearchOpen"><i class="fa-solid fa-magnifying-glass"></i></button>
+              <button type="button" :class="{ active: planView === 'list' }" aria-label="Список" @click="planView = 'list'"><i class="fa-solid fa-list"></i></button>
+              <button type="button" :class="{ active: planView === 'calendar' }" aria-label="Календарь" @click="planView = 'calendar'"><i class="fa-regular fa-calendar"></i></button>
+            </div>
           </div>
 
-          <div class="tabs">
-            <button class="tab-btn" :class="{ 'tab-btn--active': activeTab === 'planned' }" @click="activeTab = 'planned'">
-              План <span v-if="plannedRecords.length" class="badge">{{ plannedRecords.length }}</span>
-            </button>
-            <button class="tab-btn" :class="{ 'tab-btn--active': activeTab === 'history' }" @click="activeTab = 'history'">
-              История <span v-if="historyRecords.length" class="badge">{{ historyRecords.length }}</span>
-            </button>
+          <div v-if="planView === 'list'" class="plan-groups">
+            <div v-if="!plannedGroups.length" class="empty-list">Запланированных обслуживаний пока нет.</div>
+            <section v-for="group in plannedGroups" :key="group.mileage ?? 'no-mileage'" class="mileage-group">
+              <header class="mileage-heading">
+                <span class="mileage-pill">{{ group.mileage == null ? 'Без пробега' : formatMileage(group.mileage) }}</span>
+                <span v-if="group.mileage != null && motorcycleById.get(group.items[0].motorcycle_id)?.mileage != null" class="mileage-separator">•</span>
+                <span v-if="group.mileage != null && motorcycleById.get(group.items[0].motorcycle_id)?.mileage != null" class="mileage-next">Ближайшее</span>
+              </header>
+
+              <article v-for="record in group.items" :key="record.id" class="plan-record" :class="{ expanded: expandedRecordIds.has(record.id) }">
+                <div class="plan-record-main">
+                  <button type="button" class="record-expand" :aria-label="expandedRecordIds.has(record.id) ? 'Свернуть работы' : 'Развернуть работы'" @click="toggleRecord(record.id)">
+                    <i class="fa-solid fa-chevron-down"></i>
+                  </button>
+                  <div class="record-symbol"><i class="fa-solid fa-wrench"></i></div>
+                  <button type="button" class="record-summary" @click="toggleRecord(record.id)">
+                    <strong>{{ record.title }}</strong>
+                    <span class="record-meta">
+                      <span><i class="fa-solid fa-motorcycle"></i> {{ motorcycleById.get(record.motorcycle_id)?.name || 'Мотоцикл' }}</span>
+                      <span><i class="fa-solid fa-gauge-high"></i> {{ formatMileage(record.planned_mileage ?? group.mileage) || 'Пробег не указан' }}</span>
+                      <span class="status-pill status-planned">{{ record.status === 'in_progress' ? 'В процессе' : 'В плане' }}</span>
+                    </span>
+                  </button>
+                  <span class="work-count">{{ record.works.filter(work => work.status !== 'completed').length }} {{ record.works.length === 1 ? 'работа' : 'работы' }}</span>
+                  <div class="record-actions">
+                    <button type="button" class="action-btn" title="Редактировать" aria-label="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="action-btn" title="Создать повтор" aria-label="Создать повтор" @click="duplicateRecord(record)"><i class="fa-regular fa-clone"></i></button>
+                    <button type="button" class="action-btn danger" title="Удалить" aria-label="Удалить" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
+                  </div>
+                </div>
+
+                <div v-if="expandedRecordIds.has(record.id)" class="record-works">
+                  <div v-for="work in record.works" :key="work.id" class="plan-work">
+                    <span class="work-check"><i class="fa-regular fa-circle-check"></i></span>
+                    <span class="work-title">{{ work.title }}</span>
+                    <span class="work-schedule">{{ workScheduleLabel(record, work) }}</span>
+                    <strong class="work-cost">{{ formatCost(work.cost) }}</strong>
+                  </div>
+                  <div class="record-footer">
+                    <span v-if="record.comment" class="record-comment">{{ record.comment }}</span>
+                    <BaseButton v-if="record.works.some(work => work.status !== 'completed')" size="sm" variant="primary" @click="openCompletion(record)">Завершить обслуживание</BaseButton>
+                  </div>
+                </div>
+              </article>
+            </section>
           </div>
 
-          <div class="list-container">
-            <div v-if="activeTab === 'planned' && !plannedRecords.length" class="empty-list">Запланированных обслуживаний пока нет.</div>
-            <div v-if="activeTab === 'history' && !historyRecords.length" class="empty-list">История обслуживания пока пуста.</div>
-
-            <template v-if="activeTab === 'planned'">
-              <article v-for="record in plannedRecords" :key="record.id" class="record-row">
-                <div class="record-main">
-                  <div class="record-heading">
-                    <span class="moto-badge">{{ motorcycleById.get(record.motorcycle_id)?.name || 'Мотоцикл' }}</span>
-                    <h3>{{ record.title }}</h3>
-                    <span class="status-pill status-planned">{{ record.status === 'in_progress' ? 'В процессе' : 'В плане' }}</span>
-                  </div>
-                  <div class="record-meta">
-                    <span v-if="record.planned_date"><i class="fa-regular fa-calendar"></i> {{ formatDate(record.planned_date) }}</span>
-                    <span v-if="record.planned_mileage != null"><i class="fa-solid fa-gauge-high"></i> {{ formatMileage(record.planned_mileage) }}</span>
-                    <span>{{ record.works.length }} {{ record.works.length === 1 ? 'работа' : 'работ' }}</span>
-                  </div>
-                  <ul class="work-list">
-                    <li v-for="work in record.works" :key="work.id" class="work-row">
-                      <div class="work-info">
-                        <strong>{{ work.title }}</strong>
-                        <small v-if="work.note">{{ work.note }}</small>
-                        <small v-if="work.status !== 'completed' && dueLabel(record, work)" :class="'due-' + dueStatus(record, work)">{{ dueLabel(record, work) }}</small>
-                        <small v-if="work.repeat_enabled" class="repeat-info">Повтор: {{ [work.repeat_interval_km ? 'каждые ' + formatMileage(work.repeat_interval_km) : '', work.repeat_interval_days ? 'каждые ' + work.repeat_interval_days + ' дн.' : ''].filter(Boolean).join(' · ') }}</small>
-                      </div>
-                      <strong class="work-cost">{{ formatCost(work.cost) }}</strong>
-                      <span v-if="work.status === 'completed'" class="done-label"><i class="fa-solid fa-check"></i> Готово</span>
-                    </li>
-                  </ul>
-                  <p v-if="record.comment" class="record-comment">{{ record.comment }}</p>
-                  <BaseButton
-                    v-if="record.status !== 'completed' && record.works.some(work => work.status !== 'completed')"
-                    size="sm" variant="primary"
-                    @click="openCompletion(record)"
-                  >Завершить обслуживание</BaseButton>
-                </div>
-                <div class="record-actions">
-                  <button class="action-btn" title="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
-                  <button class="action-btn" title="Отменить" @click="cancelRecord(record)"><i class="fa-solid fa-ban"></i></button>
-                  <button class="action-btn danger" title="Удалить" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
-                </div>
-              </article>
-            </template>
-
-            <template v-else>
-              <article v-for="record in historyRecords" :key="record.id" class="record-row">
-                <div class="record-main">
-                  <div class="record-heading">
-                    <span class="moto-badge">{{ motorcycleById.get(record.motorcycle_id)?.name || 'Мотоцикл' }}</span>
-                    <h3>{{ record.title }}</h3>
-                    <span class="status-pill status-completed">Выполнено</span>
-                  </div>
-                  <div class="record-meta">
-                    <span><i class="fa-regular fa-calendar-check"></i> {{ formatDate(record.completed_date) }}</span>
-                    <span v-if="record.completed_mileage != null"><i class="fa-solid fa-gauge-high"></i> {{ formatMileage(record.completed_mileage) }}</span>
-                    <strong>{{ formatCost(record.total_cost) }}</strong>
-                  </div>
-                  <ul class="work-list">
-                    <li v-for="work in record.works" :key="work.id" class="work-row">
-                      <div class="work-info">
-                        <strong>{{ work.title }}</strong>
-                        <small v-if="work.note">{{ work.note }}</small>
-                        <small v-if="work.completed_mileage != null">{{ formatMileage(work.completed_mileage) }} · {{ formatDate(work.completed_date) }}</small>
-                      </div>
-                      <strong class="work-cost">{{ formatCost(work.cost) }}</strong>
-                    </li>
-                  </ul>
-                  <p v-if="record.comment" class="record-comment">{{ record.comment }}</p>
-                  <p v-if="record.source_record_id" class="repeat-info">Повторное обслуживание</p>
-                </div>
-                <div class="record-actions">
-                  <button class="action-btn" title="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
-                  <button class="action-btn danger" title="Удалить" @click="deleteRecord(record)"><i class="fa-solid fa-trash"></i></button>
-                </div>
-              </article>
-            </template>
+          <div v-else class="calendar-panel">
+            <header class="calendar-header">
+              <button type="button" class="action-btn" aria-label="Предыдущий месяц" @click="changeCalendarMonth(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+              <h3>{{ calendarTitle }}</h3>
+              <button type="button" class="action-btn" aria-label="Следующий месяц" @click="changeCalendarMonth(1)"><i class="fa-solid fa-chevron-right"></i></button>
+            </header>
+            <div class="calendar-grid">
+              <span v-for="weekday in ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']" :key="weekday" class="calendar-weekday">{{ weekday }}</span>
+              <div v-for="(day, index) in calendarDays" :key="day || 'blank-' + index" class="calendar-day" :class="{ 'calendar-day--empty': !day, 'calendar-day--today': day === localDateString(), 'calendar-day--has-events': day && recordsForCalendarDay(day).length }">
+                <template v-if="day">
+                  <span>{{ Number(day.slice(-2)) }}</span>
+                  <div v-for="record in recordsForCalendarDay(day)" :key="record.id" class="calendar-event" :title="record.title">{{ record.title }}</div>
+                </template>
+              </div>
+            </div>
+            <p v-if="!calendarRecords.length" class="calendar-empty">В календаре пока нет работ с плановой датой. Обслуживания, запланированные по пробегу, доступны в режиме списка.</p>
+            <p v-else class="calendar-hint">Обслуживания, запланированные только по пробегу, доступны в режиме списка.</p>
           </div>
         </div>
 
         <aside class="side-col">
-          <BaseCard padding="md" class="widget-card">
-            <h3 class="widget-title"><i class="fa-regular fa-calendar-days"></i> Ближайшее обслуживание</h3>
+          <section class="side-card upcoming-card">
+            <h3 class="widget-title"><i class="fa-regular fa-calendar"></i> Ближайшее обслуживание</h3>
             <div v-if="!upcoming.length" class="widget-empty">Нет запланированных работ.</div>
-            <div v-for="item in upcoming" :key="item.record.id + '-' + item.work.id" class="widget-item">
+            <button v-for="item in upcoming" :key="item.record.id + '-' + item.work.id" type="button" class="upcoming-item" @click="toggleRecord(item.record.id)">
               <strong>{{ item.work.title }}</strong>
               <span class="wi-moto">{{ motorcycleById.get(item.record.motorcycle_id)?.name || 'Мотоцикл' }}</span>
-              <span class="wi-date">{{ item.work.planned_date || item.record.planned_date ? formatDate(item.work.planned_date || item.record.planned_date) : formatMileage(item.work.planned_mileage ?? item.record.planned_mileage) }}</span>
+              <span class="upcoming-meta"><span><i class="fa-solid fa-gauge-high"></i> {{ formatMileage(item.work.planned_mileage ?? item.record.planned_mileage) || 'Пробег не указан' }}</span><span><i class="fa-regular fa-clock"></i> {{ item.work.planned_date || item.record.planned_date ? formatDate(item.work.planned_date || item.record.planned_date) : 'По пробегу' }}</span></span>
+            </button>
+          </section>
+
+          <section class="side-card">
+            <h3 class="widget-title">Сводка плана</h3>
+            <div class="summary-row"><span><i class="fa-solid fa-layer-group"></i> Запланировано работ</span><strong>{{ allPlannedWorks.length }}</strong></div>
+            <div class="summary-row"><span><i class="fa-solid fa-layer-group"></i> Всего работ</span><strong>{{ allWorksCount }}</strong></div>
+            <div class="summary-row"><span><i class="fa-solid fa-ruble-sign"></i> Плановые расходы</span><strong>{{ formatCost(plannedCost) }}</strong></div>
+          </section>
+
+          <section class="side-card progress-card">
+            <h3 class="widget-title">Прогресс обслуживания</h3>
+            <div class="progress-content">
+              <div class="progress-ring" :style="{ '--progress': progressPercent + '%' }"><strong>{{ progressPercent }}%</strong></div>
+              <div class="progress-info">
+                <span>Выполнено за 12 мес.</span>
+                <strong>{{ completedWorksCount }} из {{ allWorksCount }} работ</strong>
+                <div class="progress-track"><span :style="{ width: progressPercent + '%' }"></span></div>
+              </div>
             </div>
-          </BaseCard>
-          <BaseCard padding="md" class="widget-card">
-            <h3 class="widget-title"><i class="fa-solid fa-sack-dollar"></i> Расходы на обслуживание</h3>
-            <div class="expense-item"><span>За 12 месяцев</span><strong>{{ formatCost(costLast12m) }}</strong></div>
-            <div class="expense-item"><span>За всё время</span><strong>{{ formatCost(totalCost) }}</strong></div>
-          </BaseCard>
+          </section>
         </aside>
+      </div>
+
+      <div v-else class="history-layout">
+        <div class="filters-bar history-filters">
+          <BaseSelect v-model="filterMotorcycleId" :options="motoOptions" class="filter-select" />
+          <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input v-model="searchQuery" type="text" placeholder="Поиск по обслуживанию..." class="search-input" /></div>
+        </div>
+        <div class="history-list">
+          <div v-if="!historyRecords.length" class="empty-list">История обслуживания пока пуста.</div>
+          <article v-for="record in historyRecords" :key="record.id" class="history-record">
+            <div class="history-record-head">
+              <div class="record-symbol"><i class="fa-solid fa-wrench"></i></div>
+              <div class="history-record-copy"><strong>{{ record.title }}</strong><span>{{ motorcycleById.get(record.motorcycle_id)?.name || 'Мотоцикл' }} · {{ formatDate(record.completed_date) }} · {{ formatMileage(record.completed_mileage) }}</span></div>
+              <strong>{{ formatCost(record.total_cost) }}</strong>
+              <button type="button" class="action-btn" title="Редактировать" @click="openEdit(record)"><i class="fa-solid fa-pen"></i></button>
+            </div>
+            <div v-for="work in record.works" :key="work.id" class="plan-work"><span class="work-check"><i class="fa-solid fa-circle-check"></i></span><span class="work-title">{{ work.title }}</span><span class="work-schedule">{{ formatDate(work.completed_date) }}</span><strong class="work-cost">{{ formatCost(work.cost) }}</strong></div>
+          </article>
+        </div>
       </div>
     </template>
   </div>
 </template>
 
 <style scoped lang="scss">
-@use '~/assets/styles/breakpoints' as *;
-.center-page { display:flex; flex-direction:column; gap:var(--space-5); }
-.page-header { display:flex; flex-direction:column; gap:var(--space-4); @include sm-up { flex-direction:row; align-items:center; justify-content:space-between; } }
-.page-title { font-size:var(--text-2xl); font-weight:var(--fw-bold); }
-.page-subtitle { margin-top:var(--space-1); color:var(--color-text-secondary); }
-.stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:var(--space-3); }
-.stat-card { display:flex; align-items:center; gap:var(--space-3); }
-.stat-icon { width:40px; height:40px; flex-shrink:0; display:grid; place-items:center; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:18px; }
+.center-page { display:flex; flex-direction:column; gap:var(--space-4); min-width:0; }
+.page-header { display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); }
+.page-title { font-size:var(--text-2xl); font-weight:var(--fw-bold); line-height:1.2; }
+.page-subtitle { margin-top:.25rem; color:var(--color-text-secondary); }
+.new-maintenance { flex-shrink:0; }
+.stats-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-3); }
+.stat-card { display:flex; align-items:center; gap:var(--space-3); min-width:0; }
+.stat-icon { display:grid; place-items:center; width:3rem; height:3rem; flex:0 0 3rem; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:1.35rem; }
 .stat-card--danger .stat-icon { color:var(--color-danger); }
-.stat-info { display:flex; flex-direction:column; }
-.stat-label { color:var(--color-text-tertiary); font-size:var(--text-xs); text-transform:uppercase; }
+.stat-info { display:flex; min-width:0; flex-direction:column; gap:.15rem; }
+.stat-label { color:var(--color-text-secondary); font-size:var(--text-xs); }
 .stat-value { font-size:var(--text-xl); font-weight:var(--fw-bold); }
-.text-danger { color:var(--color-danger); } .text-success { color:var(--color-success); }
-.main-layout { display:grid; grid-template-columns:1fr; gap:var(--space-5); @include lg-up { grid-template-columns:minmax(0,1fr) 320px; } }
-.main-col,.side-col { display:flex; min-width:0; flex-direction:column; gap:var(--space-4); }
-.filters-bar { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); }
-.filter-select { width:100%; max-width:250px; }
-.search-box { position:relative; flex:1; min-width:200px; }
-.search-box i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--color-text-tertiary); }
-.search-input { width:100%; padding:var(--space-2) var(--space-3) var(--space-2) 36px; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); color:var(--color-text); font-size:var(--text-sm); }
-.btn-sort,.action-btn { display:flex; align-items:center; justify-content:center; gap:var(--space-2); padding:var(--space-2) var(--space-3); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); color:var(--color-text-secondary); cursor:pointer; }
+.text-danger { color:var(--color-danger); }
 .tabs { display:flex; gap:var(--space-4); border-bottom:1px solid var(--color-border); }
-.tab-btn { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2) 0; border:0; border-bottom:2px solid transparent; margin-bottom:-1px; background:none; color:var(--color-text-secondary); cursor:pointer; }
-.tab-btn--active { color:var(--color-brand); border-bottom-color:var(--color-brand); }
-.badge { padding:2px 8px; border-radius:var(--radius-full); background:var(--color-surface-secondary); font-size:var(--text-xs); }
-.list-container { display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--color-border); border-radius:var(--radius-md); }
-.empty-list { padding:var(--space-6); text-align:center; color:var(--color-text-secondary); }
-.record-row { display:flex; gap:var(--space-3); justify-content:space-between; padding:var(--space-4); border-bottom:1px solid var(--color-border-light); background:var(--color-surface); }
-.record-row:last-child { border-bottom:0; }
-.record-main { flex:1; min-width:0; }
-.record-heading { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }
-.record-heading h3 { margin:0; font-size:var(--text-base); font-weight:var(--fw-semibold); }
-.moto-badge { padding:4px 10px; border-radius:var(--radius-full); background:var(--color-brand-soft); color:var(--color-brand); font-size:var(--text-xs); font-weight:var(--fw-semibold); }
-.status-pill { padding:2px 8px; border-radius:var(--radius-full); font-size:11px; }
-.status-planned { background:rgba(245,158,11,.15); color:var(--color-warning); }
-.status-completed { background:rgba(34,197,94,.15); color:var(--color-success); }
-.record-meta { display:flex; flex-wrap:wrap; gap:var(--space-3); margin:var(--space-2) 0; color:var(--color-text-secondary); font-size:var(--text-xs); }
-.work-list { list-style:none; margin:0; padding:0; }
-.work-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); padding:var(--space-2) 0; border-top:1px solid var(--color-border-light); }
-.work-info { display:flex; flex:1; min-width:140px; flex-direction:column; gap:3px; }
-.work-info strong { font-size:var(--text-sm); }
-.work-info small { color:var(--color-text-secondary); }
-.work-info .due-overdue { color:var(--color-danger); } .work-info .due-soon { color:var(--color-warning); }
-.repeat-info { color:var(--color-brand); font-size:var(--text-xs); }
-.work-cost { white-space:nowrap; font-size:var(--text-sm); }
-.done-label { color:var(--color-success); font-size:var(--text-sm); }
-.record-comment { margin:var(--space-2) 0 0; color:var(--color-text-secondary); font-size:var(--text-sm); white-space:pre-wrap; }
-.record-actions { display:flex; align-items:flex-start; gap:4px; }
-.action-btn { width:32px; height:32px; padding:0; }
+.tab-btn { display:flex; align-items:center; gap:.5rem; padding:.55rem .8rem; margin-bottom:-1px; border:0; border-bottom:2px solid transparent; background:none; color:var(--color-text-secondary); cursor:pointer; }
+.tab-btn--active { color:var(--color-brand); border-bottom-color:var(--color-brand); font-weight:var(--fw-semibold); }
+.badge { display:grid; place-items:center; min-width:1.45rem; height:1.45rem; padding:0 .35rem; border-radius:999px; background:var(--color-surface-secondary); color:var(--color-text-primary); font-size:var(--text-xs); }
+.main-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:var(--space-4); align-items:start; }
+.main-col,.side-col { display:flex; min-width:0; flex-direction:column; gap:var(--space-4); }
+.filters-bar { display:flex; align-items:center; gap:.65rem; min-width:0; }
+.filter-select { width:220px; flex:0 0 220px; }
+.search-box { position:relative; flex:1; min-width:0; }
+.search-box>i { position:absolute; left:.8rem; top:50%; transform:translateY(-50%); color:var(--color-text-tertiary); }
+.search-input { width:100%; min-height:2.55rem; padding:.55rem 2.2rem .55rem 2.4rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); color:var(--color-text-primary); font:inherit; font-size:var(--text-sm); }
+.clear-search { position:absolute; right:.5rem; top:50%; transform:translateY(-50%); border:0; background:none; color:var(--color-text-secondary); font-size:1.2rem; cursor:pointer; }
+.view-switch { display:flex; gap:.25rem; padding:.2rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); }
+.view-switch button { display:grid; place-items:center; width:2.35rem; height:2.15rem; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--color-text-secondary); cursor:pointer; }
+.view-switch button.active { background:var(--color-brand); color:white; }
+.search-toggle { display:none !important; }
+.plan-groups,.history-list { display:flex; flex-direction:column; gap:.8rem; }
+.mileage-group { display:flex; flex-direction:column; gap:.35rem; }
+.mileage-heading { display:flex; align-items:center; gap:.65rem; padding:0 .55rem; }
+.mileage-pill { padding:.28rem .8rem; border-radius:999px; background:var(--color-brand-soft); color:var(--color-brand); font-size:var(--text-sm); font-weight:var(--fw-semibold); }
+.mileage-separator,.mileage-next { color:var(--color-brand); font-size:var(--text-xs); font-weight:var(--fw-semibold); }
+.plan-record,.history-record { overflow:hidden; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); }
+.plan-record-main { display:flex; align-items:center; gap:.65rem; min-width:0; padding:.6rem .7rem; }
+.record-expand { display:grid; place-items:center; width:1.55rem; height:1.55rem; flex:0 0 1.55rem; border:0; background:transparent; color:var(--color-text-secondary); cursor:pointer; }
+.record-expand i { transition:transform .18s ease; }
+.plan-record.expanded .record-expand i { transform:rotate(180deg); }
+.record-symbol { display:grid; place-items:center; width:2.65rem; height:2.65rem; flex:0 0 2.65rem; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:1.25rem; }
+.record-summary { display:flex; flex:1; min-width:0; flex-direction:column; gap:.3rem; padding:0; border:0; background:none; color:var(--color-text-primary); text-align:left; cursor:pointer; }
+.record-summary>strong { overflow:hidden; font-size:var(--text-sm); font-weight:var(--fw-semibold); text-overflow:ellipsis; white-space:nowrap; }
+.record-meta { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; color:var(--color-text-secondary); font-size:var(--text-xs); }
+.record-meta>span { display:inline-flex; align-items:center; gap:.25rem; }
+.status-pill { padding:.2rem .5rem; border-radius:999px; background:rgba(234,179,8,.14); color:#d5a92c; font-size:var(--text-xs); white-space:nowrap; }
+.work-count { flex:0 0 auto; color:var(--color-text-secondary); font-size:var(--text-xs); white-space:nowrap; }
+.record-actions { display:flex; align-items:center; gap:.25rem; }
+.action-btn { display:grid; place-items:center; width:2.1rem; height:2.1rem; flex:0 0 2.1rem; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-surface-secondary); color:var(--color-text-secondary); cursor:pointer; }
+.action-btn:hover { border-color:var(--color-brand); color:var(--color-brand); }
 .action-btn.danger { color:var(--color-danger); }
-.side-col { align-self:start; }
-.widget-card { display:flex; flex-direction:column; gap:var(--space-3); }
-.widget-title { margin:0; font-size:var(--text-base); font-weight:var(--fw-semibold); }
-.widget-title i { margin-right:var(--space-2); color:var(--color-brand); }
-.widget-empty { color:var(--color-text-tertiary); font-size:var(--text-sm); }
-.widget-item { display:flex; flex-direction:column; gap:3px; padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-light); }
-.widget-item:last-child { padding-bottom:0; border-bottom:0; }
-.wi-moto,.wi-date { color:var(--color-text-secondary); font-size:var(--text-xs); }
-.expense-item { display:flex; justify-content:space-between; gap:var(--space-3); font-size:var(--text-sm); }
-.expense-item span { color:var(--color-text-secondary); }
-@media(max-width:600px) { .record-row { flex-direction:column; } .record-actions { justify-content:flex-end; } }
+.record-works { padding:0 .8rem .55rem 4.1rem; }
+.plan-work { display:grid; grid-template-columns:1.5rem minmax(0,1fr) minmax(7rem,auto) auto; align-items:center; gap:.55rem; min-height:2.35rem; padding:.35rem 0; border-top:1px solid var(--color-border-light); font-size:var(--text-xs); }
+.work-check { display:grid; place-items:center; color:var(--color-text-secondary); font-size:1.1rem; }
+.work-title { min-width:0; color:var(--color-text-primary); }
+.work-schedule { color:var(--color-text-secondary); }
+.work-cost { color:var(--color-text-primary); white-space:nowrap; }
+.record-footer { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding-top:.45rem; }
+.record-comment { color:var(--color-text-secondary); font-size:var(--text-xs); }
+.side-card { display:flex; flex-direction:column; gap:.7rem; padding:var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); }
+.widget-title { display:flex; align-items:center; gap:.6rem; margin:0; font-size:var(--text-base); font-weight:var(--fw-semibold); }
+.widget-title i { color:var(--color-text-secondary); }
+.widget-empty,.calendar-empty,.calendar-hint { color:var(--color-text-secondary); font-size:var(--text-sm); line-height:1.45; }
+.upcoming-item { display:flex; flex-direction:column; gap:.35rem; width:100%; padding:.75rem; border:1px solid var(--color-border-light); border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-text-primary); text-align:left; cursor:pointer; }
+.upcoming-item>strong { font-size:var(--text-sm); }
+.wi-moto { color:var(--color-text-secondary); font-size:var(--text-xs); }
+.upcoming-meta { display:flex; flex-wrap:wrap; gap:.8rem; color:var(--color-text-secondary); font-size:var(--text-xs); }
+.upcoming-meta span { display:inline-flex; align-items:center; gap:.3rem; }
+.summary-row { display:flex; align-items:center; justify-content:space-between; gap:.7rem; padding:.55rem 0; border-bottom:1px solid var(--color-border-light); font-size:var(--text-sm); }
+.summary-row:last-child { padding-bottom:0; border-bottom:0; }
+.summary-row>span { display:flex; align-items:center; gap:.6rem; color:var(--color-text-secondary); }
+.summary-row>span i { color:var(--color-text-tertiary); }
+.summary-row>strong { white-space:nowrap; }
+.progress-content { display:flex; align-items:center; gap:1rem; }
+.progress-ring { display:grid; place-items:center; width:7.25rem; height:7.25rem; flex:0 0 7.25rem; border-radius:50%; background:conic-gradient(var(--color-brand) var(--progress),var(--color-border) 0); position:relative; }
+.progress-ring::before { content:""; position:absolute; inset:.55rem; border-radius:50%; background:var(--color-surface); }
+.progress-ring strong { position:relative; z-index:1; font-size:var(--text-xl); }
+.progress-info { display:flex; min-width:0; flex:1; flex-direction:column; gap:.4rem; font-size:var(--text-sm); }
+.progress-info>span { color:var(--color-text-secondary); }
+.progress-track { height:.55rem; overflow:hidden; border-radius:999px; background:var(--color-border); }
+.progress-track span { display:block; height:100%; border-radius:inherit; background:var(--color-brand); }
+.calendar-panel { padding:var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); }
+.calendar-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:var(--space-3); }
+.calendar-header h3 { margin:0; text-transform:capitalize; }
+.calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.35rem; }
+.calendar-weekday { padding:.45rem 0; color:var(--color-text-secondary); text-align:center; font-size:var(--text-xs); }
+.calendar-day { display:flex; min-height:5.2rem; flex-direction:column; gap:.25rem; padding:.4rem; border:1px solid var(--color-border-light); border-radius:var(--radius-sm); font-size:var(--text-xs); }
+.calendar-day--empty { border-color:transparent; }
+.calendar-day--today { border-color:var(--color-brand); }
+.calendar-day--has-events>span { color:var(--color-brand); font-weight:var(--fw-bold); }
+.calendar-event { overflow:hidden; padding:.2rem .25rem; border-radius:3px; background:var(--color-brand-soft); color:var(--color-brand); text-overflow:ellipsis; white-space:nowrap; }
+.calendar-hint { margin-top:.7rem; }.calendar-empty { margin-top:.7rem; }
+.history-layout { display:flex; flex-direction:column; gap:var(--space-3); }
+.history-filters .search-box { max-width:none; }
+.history-record { padding:.8rem; }
+.history-record-head { display:flex; align-items:center; gap:.7rem; }
+.history-record-copy { display:flex; flex:1; min-width:0; flex-direction:column; gap:.25rem; }
+.history-record-copy strong { font-size:var(--text-sm); }
+.history-record-copy span { color:var(--color-text-secondary); font-size:var(--text-xs); }
+.history-record>.plan-work { margin-left:3.3rem; }
+.empty-list { padding:var(--space-6); border:1px dashed var(--color-border); border-radius:var(--radius-md); color:var(--color-text-secondary); text-align:center; }
+.loading { display:flex; flex-direction:column; gap:var(--space-3); }
+@media(max-width:1100px) {
+  .main-layout { grid-template-columns:minmax(0,1fr) 290px; }
+  .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .plan-record-main { flex-wrap:wrap; }
+}
+@media(max-width:760px) {
+  .main-layout { grid-template-columns:1fr; }
+  .side-col { order:2; }
+  .page-header { align-items:stretch; flex-direction:column; }
+  .new-maintenance { width:100%; }
+  .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .stat-card { padding:.75rem; }
+  .stat-icon { width:2.5rem; height:2.5rem; flex-basis:2.5rem; }
+  .filter-select { width:auto; flex:1; max-width:none; }
+  .search-box { display:none; }
+  .search-box--mobile-open { display:block; position:absolute; z-index:5; left:0; right:0; top:calc(100% + .4rem); }
+  .filters-bar { position:relative; }
+  .search-toggle { display:grid !important; }
+  .record-actions { margin-left:auto; }
+  .work-count { margin-left:auto; }
+  .plan-record-main { gap:.45rem; padding:.65rem; }
+  .record-summary { flex-basis:calc(100% - 5rem); }
+  .record-expand { order:0; }
+  .record-symbol { width:2.4rem; height:2.4rem; flex-basis:2.4rem; }
+  .record-works { padding:0 .7rem .6rem 3.2rem; }
+  .record-actions { width:100%; justify-content:flex-start; padding-top:.45rem; border-top:1px solid var(--color-border-light); }
+  .action-btn { width:2.45rem; height:2.45rem; flex-basis:2.45rem; }
+  .plan-work { grid-template-columns:1.25rem minmax(0,1fr) auto; }
+  .work-schedule { grid-column:2; grid-row:2; }
+  .work-cost { grid-column:3; grid-row:1 / span 2; }
+  .record-footer { align-items:flex-start; flex-direction:column; }
+  .progress-content { justify-content:center; }
+  .calendar-day { min-height:4rem; padding:.25rem; }
+}
+@media(max-width:480px) {
+  .page-title { font-size:1.45rem; }
+  .page-subtitle { font-size:var(--text-sm); }
+  .stats-grid { gap:.5rem; }
+  .stat-card { gap:.55rem; }
+  .stat-label { font-size:.68rem; }
+  .stat-value { font-size:1.05rem; }
+  .tabs { gap:1.2rem; }
+  .tab-btn { padding:.55rem .35rem; }
+  .view-switch button { width:2.1rem; }
+  .plan-record-main { align-items:flex-start; }
+  .record-meta { gap:.4rem; }
+  .record-meta .status-pill { display:none; }
+  .record-summary>strong { white-space:normal; }
+  .work-schedule { font-size:.68rem; }
+  .history-record-head { flex-wrap:wrap; }
+  .history-record-head>.action-btn { margin-left:auto; }
+  .calendar-day { min-height:3.5rem; }
+  .calendar-event { display:none; }
+}
 </style>
