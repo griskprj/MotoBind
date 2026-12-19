@@ -285,6 +285,27 @@ const selectedSymptomLabels = computed(() =>
           </button>
         </div>
 
+        <section v-if="activeFilterGroupId" class="system-symptoms">
+          <header class="system-symptoms-heading">
+            <div>
+              <h4>{{ activeZoneFilter ? activeZoneLabel : activeFilterGroupLabel }}</h4>
+              <p>Выберите один или несколько симптомов</p>
+            </div>
+            <span class="selected-count">{{ diagnosticSymptoms.size }} выбрано</span>
+          </header>
+          <div class="symptom-chips">
+            <button v-for="symptom in symptomsByGroup(activeFilterGroupId)" :key="symptom.id"
+              type="button" class="symptom-chip"
+              :class="{ active: selectedSymptoms.has(symptom.id) }"
+              :aria-pressed="selectedSymptoms.has(symptom.id)"
+              @click="toggleSymptom(symptom.id)">
+              <i :class="symptom.icon"></i>{{ symptom.label }}
+              <i v-if="selectedSymptoms.has(symptom.id)" class="fa-solid fa-check selected-check"></i>
+            </button>
+          </div>
+          <button type="button" class="clear-system-filter" @click="clearZoneFilter">Показать все системы</button>
+        </section>
+
         <div v-if="activeZoneFilter" class="zone-filter-notice">
           <span>Выбран узел: {{ activeZoneLabel }} · {{ activeFilterGroupLabel }}</span>
           <button type="button" @click="clearZoneFilter">Сбросить</button>
@@ -411,6 +432,13 @@ const selectedSymptomLabels = computed(() =>
 .system-button>span { flex:1; min-width:0; }
 .system-button .arrow { color:var(--color-text-tertiary); font-size:.65rem; }
 .system-button.active,.system-button:hover { border-color:var(--color-brand); color:var(--color-brand); }
+.system-symptoms { margin-top:.75rem; padding:.75rem; border:1px solid rgba(168,85,247,.28); border-radius:var(--radius-md); background:rgba(112,0,255,.045); }
+.system-symptoms-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.65rem; }
+.system-symptoms-heading h4 { margin:0 0 .15rem; color:var(--color-text-primary); font-size:var(--text-sm); font-weight:var(--fw-semibold); }
+.system-symptoms-heading p { margin:0; color:var(--color-text-tertiary); font-size:var(--text-xs); }
+.selected-count { flex:0 0 auto; padding:.25rem .5rem; border-radius:999px; background:var(--color-brand-soft); color:var(--color-brand); font-size:var(--text-xs); }
+.selected-check { margin-left:.1rem; }
+.clear-system-filter { margin-top:.65rem; padding:0; border:0; background:none; color:var(--color-brand); font:inherit; font-size:var(--text-xs); cursor:pointer; }
 .zones-panel :deep(.zones-title),.zones-panel :deep(.zones-legend) { display:none; }
 .zones-panel :deep(.zones-widget) { gap:0; height:100%; }
 .zones-panel :deep(.bike-schema-wrapper) { flex:1; display:flex; align-items:center; padding:.2rem; border:0; background:radial-gradient(circle at center,rgba(112,0,255,.16),transparent 68%); }
@@ -450,7 +478,8 @@ const selectedSymptomLabels = computed(() =>
 .diagnose-actions { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-top:.7rem; }
 .zone-filter-notice,.context-warning { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-top:.6rem; color:var(--color-text-secondary); font-size:var(--text-xs); }
 .zone-filter-notice button { border:0; background:none; color:var(--color-brand); cursor:pointer; }
-.context-warning { justify-content:flex-start; color:#eab308; }
+.context-warning { justify-content:flex-start; margin-bottom:.9rem; color:#eab308; }
+.symptom-panel :deep(.safety-notices) { margin-top:.9rem; }
 .diagnostic-maintenance-context { padding:var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); color:var(--color-text-secondary); font-size:var(--text-sm); }
 .diagnostic-maintenance-context h4 { margin-bottom:.5rem; color:var(--color-text-primary); font-weight:var(--fw-semibold); }
 .diagnostic-maintenance-context ul { padding-left:1.2rem; }.diagnostic-maintenance-context>p { margin-top:.5rem; color:var(--color-text-tertiary); font-size:var(--text-xs); }
@@ -471,5 +500,7 @@ const selectedSymptomLabels = computed(() =>
   .system-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .cause-row { gap:.45rem; }.severity-pill { display:none; }
   .zones-panel { min-height:15rem; }
+  .zones-panel :deep(.bike-schema-wrapper) { padding-bottom:1.35rem; }
+  .zones-panel :deep(.bike-schema) { margin-bottom:.35rem; }
 }
 </style>
