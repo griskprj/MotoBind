@@ -1,5 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import garageOverview from '~/assets/images/motobind-garage-overview.webp'
+import motorcyclePage from '~/assets/images/motobind-motorcycle-page.webp'
+import maintenanceCenter from '~/assets/images/motobind-maintenance-center.webp'
+import maintenancePlan from '~/assets/images/motobind-maintenance-plan.webp'
+import manualsImage from '~/assets/images/motobind-manuals.webp'
+import trainingImage from '~/assets/images/motobind-training.webp'
 
 definePageMeta({ layout: 'landing' })
 
@@ -55,42 +61,42 @@ const mockups = [
     number: '01',
     title: 'Личный гараж',
     description: 'Все мотоциклы и основная информация в одном месте.',
-    image: 'motobind-garage-overview.webp',
+    image: garageOverview,
     alt: 'Главная страница гаража MotoBind',
   },
   {
     number: '02',
     title: 'Страница мотоцикла',
     description: 'Пробег, состояние, история и расходы по конкретному мотоциклу.',
-    image: 'motobind-motorcycle-page.webp',
+    image: motorcyclePage,
     alt: 'Подробная страница мотоцикла в MotoBind',
   },
   {
     number: '03',
     title: 'Центр обслуживания',
     description: 'Планируйте и фиксируйте все выполненные работы.',
-    image: 'motobind-maintenance-center.webp',
+    image: maintenanceCenter,
     alt: 'Центр обслуживания MotoBind',
   },
   {
     number: '04',
     title: 'План обслуживания',
     description: 'Следите за предстоящими работами и сроками ТО.',
-    image: 'motobind-maintenance-plan.webp',
+    image: maintenancePlan,
     alt: 'План предстоящего обслуживания MotoBind',
   },
   {
     number: '05',
     title: 'Технические мануалы',
     description: 'Пошаговые руководства по ремонту и обслуживанию.',
-    image: 'motobind-manuals.webp',
+    image: manualsImage,
     alt: 'Страница технического мануала MotoBind',
   },
   {
     number: '06',
     title: 'Обучение',
     description: 'Курсы и полезные материалы для мотоциклистов.',
-    image: 'motobind-training.webp',
+    image: trainingImage,
     alt: 'Раздел обучения MotoBind',
   },
 ]
@@ -223,7 +229,7 @@ const mockups = [
             <article v-for="mockup in mockups" :key="mockup.number" class="mockup-card">
               <div class="mockup-image">
                 <img
-                  :src="'/images/' + mockup.image"
+                  :src="mockup.image"
                   :alt="mockup.alt"
                   loading="lazy"
                 />
