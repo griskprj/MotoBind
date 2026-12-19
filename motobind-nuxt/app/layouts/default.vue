@@ -34,7 +34,11 @@ const { isLoading: isRouteLoading } = useLoadingIndicator()
       </main>
     </template>
 
-    <div v-if="isRouteLoading" class="route-loading-overlay" role="status" aria-live="polite">\n      <BaseSpinner size="lg" />\n      <span>Загружаем страницу…</span>\n    </div>\n    <AppFooter />
+    <div v-if="isRouteLoading" class="route-loading-overlay" role="status" aria-live="polite">
+      <BaseSpinner size="lg" />
+      <span>Загружаем страницу…</span>
+    </div>
+    <AppFooter />
     <BaseToastHost />
   </div>
 </template>
