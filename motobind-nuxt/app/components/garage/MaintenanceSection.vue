@@ -18,16 +18,6 @@ const selectedMaintenance = ref<Maintenance | null>(null)
 const completingMaintenance = ref<Maintenance | null>(null)
 const deletingMaintenance = ref<Maintenance | null>(null)
 
-const planned = computed(() =>
-  (props.motorcycle.maintenances || [])
-    .filter((m) => m.status === 'planned')
-    .sort((a, b) => {
-      if (a.planned_date && b.planned_date) return a.planned_date.localeCompare(b.planned_date)
-      if (a.planned_mileage != null && b.planned_mileage != null) return a.planned_mileage - b.planned_mileage
-      return 0
-    }),
-)
-
 function openEdit(m: Maintenance) { selectedMaintenance.value = null; editingMaintenance.value = m }
 function openDetails(m: Maintenance) { selectedMaintenance.value = m }
 function openComplete(m: Maintenance) { selectedMaintenance.value = null; completingMaintenance.value = m }
@@ -75,7 +65,6 @@ onMounted(() => {
 
 function openCompletedRecordCreate() { showCompletedRecordForm.value = true }
 
-function openEventCreate() { editingEvent.value = null; isEventFormOpen.value = true }
 function openEventEdit(e: MaintenanceEvent) { selectedEvent.value = null; editingEvent.value = e; isEventFormOpen.value = true }
 function onEventFormDone() { isEventFormOpen.value = false; editingEvent.value = null; loadEvents(); loadHistory(); emit('updated') }
 async function confirmDeleteEvent() {
@@ -213,15 +202,6 @@ function formatDate(dateStr?: string | null) {
   return new Date(year, month - 1, day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-function historySubtitle(item: MaintenanceHistoryItem) {
-  const works = item.works.length
-  const label = works === 1 ? '1 работа' : `${works} работ`
-  return item.comment || label
-}
-
-function historySourceLabel(source: MaintenanceHistoryItem['source']) {
-  return ({ record: 'обслуживание', event: 'событие', legacy: 'старая запись' })[source]
-}
 </script>
 
 <template>
