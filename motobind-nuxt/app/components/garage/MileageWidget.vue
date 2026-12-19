@@ -5,6 +5,7 @@ const props = defineProps<{
   motorcycleId: number | string
   currentMileage: number
   lastUpdated?: string | null
+  compact?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -104,7 +105,27 @@ const formattedDate = computed(() => {
 </script>
 
 <template>
-  <BaseCard padding="md" class="mileage-widget">
+  <BaseCard padding="md" class="mileage-widget" :class="{ 'mileage-widget--compact': compact }">
+    <template v-if="compact">
+      <div class="mw-compact-heading">
+        <i class="fa-solid fa-gauge-high mw-icon"></i>
+        <div class="mw-compact-copy">
+          <strong>Обновить пробег</strong>
+          <span>Укажите текущий пробег мотоцикла</span>
+        </div>
+      </div>
+      <div class="mw-compact-form">
+        <div class="mw-compact-input">
+          <BaseInput v-model="inputValue" type="number" placeholder="Точный пробег" @keyup.enter="onSaveExact" />
+          <span>км</span>
+        </div>
+        <BaseButton variant="primary" :loading="submitting" @click="onSaveExact">
+          <i class="fa-solid fa-check"></i> Обновить
+        </BaseButton>
+      </div>
+    </template>
+
+    <template v-else>
     <div class="mw-header">
       <i class="fa-solid fa-gauge-high mw-icon"></i>
       <span class="mw-title">Пробег</span>
@@ -166,6 +187,7 @@ const formattedDate = computed(() => {
         <i class="fa-solid fa-pen"></i> Ввести точное значение
       </BaseButton>
     </div>
+    </template>
   </BaseCard>
   <BaseConfirm
     v-if="rollbackConfirm"
@@ -179,6 +201,37 @@ const formattedDate = computed(() => {
 </template>
 
 <style scoped lang="scss">
+.mileage-widget--compact {
+  display: grid;
+  grid-template-columns: minmax(210px, .9fr) minmax(0, 1.6fr);
+  align-items: center;
+  gap: var(--space-4);
+  border: 1px solid var(--color-brand);
+  background: linear-gradient(110deg, var(--color-surface-secondary), var(--color-surface));
+}
+.mw-compact-heading { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.mw-compact-heading .mw-icon {
+  display: grid; place-items: center; width: 48px; height: 48px; flex: 0 0 48px;
+  border-radius: var(--radius-md); background: var(--color-surface-secondary); font-size: 24px;
+}
+.mw-compact-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mw-compact-copy strong { color: var(--color-text); font-size: var(--text-base); }
+.mw-compact-copy span { color: var(--color-text-secondary); font-size: var(--text-xs); }
+.mw-compact-form { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.mw-compact-input {
+  display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0;
+  padding: 0 var(--space-3); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); background: var(--color-surface);
+}
+.mw-compact-input :deep(input) { min-width: 0; border: 0; background: transparent; box-shadow: none; }
+.mw-compact-input > span { color: var(--color-brand); font-size: var(--text-sm); font-weight: var(--fw-semibold); }
+@media (max-width: 640px) {
+  .mileage-widget--compact { grid-template-columns: 1fr; gap: var(--space-3); padding: var(--space-3); }
+  .mw-compact-form { flex-direction: column; align-items: stretch; }
+  .mw-compact-form :deep(.btn) { width: 100%; }
+  .mw-compact-input { min-height: 42px; }
+}
+
 .mileage-widget {
   display: flex;
   flex-direction: column;

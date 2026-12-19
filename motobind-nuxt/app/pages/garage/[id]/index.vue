@@ -80,7 +80,7 @@ const heroBackground = computed(() => "url('/hero-moto.webp')")
             </div>
             <div class="hero-actions">
               <NuxtLink :to="`/garage/${id}/export`" class="export-button">
-                <i class="fa-solid fa-file-arrow-down"></i><span>Экспорт PDF</span>
+                <i class="fa-solid fa-download"></i><span>Экспорт PDF</span>
               </NuxtLink>
               <BaseButton variant="secondary" size="sm" @click="isEditModalOpen = true">
                 <i class="fa-solid fa-pen"></i><span>Редактировать</span>

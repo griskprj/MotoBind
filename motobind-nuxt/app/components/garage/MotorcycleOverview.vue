@@ -145,6 +145,14 @@ watch(() => props.motorcycle.id, loadMaintenance)
       </div>
     </div>
 
+    <MileageWidget
+      :motorcycle-id="motorcycle.id"
+      :current-mileage="currentMileage"
+      :last-updated="motorcycle.mileage_updated_at"
+      compact
+      @updated="emit('updated')"
+    />
+
     <div class="overview-bottom">
       <BaseCard padding="lg" class="info-panel">
         <h2 class="panel-title">О мотоцикле</h2>
