@@ -36,15 +36,18 @@ export const useAuthStore = defineStore('auth', () => {
         status.value = 'authenticated'
         resolve(me)
       } catch (e: any) {
-        if (e?.status === 429) {
-          // Rate limiting is not proof that the session is invalid. Keep the route
-          // usable and avoid immediately hammering /auth/me from other callers.
-          status.value = user.value ? 'authenticated' : 'unavailable'
-          resolve(user.value)
-        } else {
+        const errorStatus = e?.status ?? e?.statusCode ?? e?.response?.status
+
+        if (errorStatus === 401) {
+          // The server proxy has already attempted refresh. A final 401 means
+          // this session cannot be restored; other failures do not prove logout.
           user.value = null
           status.value = 'guest'
           resolve(null)
+        } else {
+          // Preserve an existing user during network/backend failures.
+          status.value = user.value ? 'authenticated' : 'unavailable'
+          resolve(user.value)
         }
       } finally {
         pending.value = null

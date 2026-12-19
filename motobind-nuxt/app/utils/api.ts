@@ -3,6 +3,11 @@ import { getHeader } from 'h3'
 
 /**
  * Базовый $fetch для всех запросов к бэкенду.
+ *
+ * Авторизацией и обновлением токенов занимается Nuxt server proxy.
+ * Не выполняем глобальный logout/redirect на любой 401: запрос может быть
+ * отдельной операцией (например, публикацией мануала), и страница должна
+ * сохранить введённые пользователем данные.
  */
 const baseFetch = $fetch.create({
   baseURL: '/api/backend',
@@ -11,6 +16,7 @@ const baseFetch = $fetch.create({
     Accept: 'application/json',
   },
   onRequest({ options }) {
+    // Forward cookies during SSR to the internal Nuxt API proxy.
     if (import.meta.server) {
       const nuxtApp = useNuxtApp()
       const event = nuxtApp.ssrContext?.event
@@ -20,15 +26,6 @@ const baseFetch = $fetch.create({
           options.headers = { ...options.headers, cookie }
         }
       }
-    }
-  },
-  async onResponseError({ response }) {
-    if (response.status === 401 && import.meta.client) {
-      const auth = useAuthStore()
-      auth.user = null
-      auth.status = 'guest'
-      const route = useRoute()
-      await navigateTo({ path: '/login', query: { redirect: route.fullPath } })
     }
   },
 })
@@ -120,8 +117,6 @@ export function parseApiError(error: unknown): ApiError {
     raw: error,
   }
 }
-
-
 
 export async function request<T>(
   fn: () => Promise<T>,
