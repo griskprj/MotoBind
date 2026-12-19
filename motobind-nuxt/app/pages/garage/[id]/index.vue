@@ -31,7 +31,7 @@ async function onUpdated() {
   await refresh()
 }
 
-const heroBackground = computed(() => "url('/hero-moto.webp')")
+const heroBackground = computed(() => "url('/garage-banner.png')")
 
 </script>
 
@@ -317,6 +317,6 @@ const heroBackground = computed(() => "url('/hero-moto.webp')")
   .hero-actions :deep(.btn), .export-button { width:42px; min-width:42px; height:42px; justify-content:center; padding:0; }
   .hero-actions :deep(.btn__content > span) { display:none; }
   .hero-actions .export-button span { display:none; }
-  .export-button { font-size:0; }
+  .export-button { font-size:14px; }
 }
 </style>
