@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const auth = useAuthStore()
+const { isLoading: isRouteLoading } = useLoadingIndicator()
 </script>
 
 <template>
@@ -33,7 +34,7 @@ const auth = useAuthStore()
       </main>
     </template>
 
-    <AppFooter />
+    <div v-if="isRouteLoading" class="route-loading-overlay" role="status" aria-live="polite">\n      <BaseSpinner size="lg" />\n      <span>Загружаем страницу…</span>\n    </div>\n    <AppFooter />
     <BaseToastHost />
   </div>
 </template>
@@ -41,7 +42,7 @@ const auth = useAuthStore()
 <style scoped lang="scss">
 @use '~/assets/styles/breakpoints' as *;
 
-.default-layout {
+.route-loading-overlay { position:fixed; inset:0; z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-3); background:color-mix(in srgb, var(--color-bg) 78%, transparent); backdrop-filter:blur(4px); color:var(--color-text-secondary); font-size:var(--text-sm); }\n\n.default-layout {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
