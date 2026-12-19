@@ -111,7 +111,12 @@ const isMileageModalOpen = ref(false)
 const isDeleteConfirmOpen = ref(false)
 const deleting = ref(false)
 
-function onEditUpdated() {\n  isEditModalOpen.value = false\n  emit('updated')\n}\n\nasync function onDelete() {
+function onEditUpdated() {
+  isEditModalOpen.value = false
+  emit('updated')
+}
+
+async function onDelete() {
   deleting.value = true
   try {
     await api.motorcycle.remove(props.motorcycle.id)
