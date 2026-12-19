@@ -31,6 +31,7 @@ const { data: slotBalance, refresh: refreshSlots } = await useAsyncData(
 )
 const purchasePending = ref(false)
 const paymentError = ref('')
+const motorcycleView = ref<'grid' | 'list'>('grid')
 
 async function buyMotorcycleSlot() {
   purchasePending.value = true
@@ -143,14 +144,15 @@ onMounted(async () => {
 
     <div v-else class="garage-body-wrapper">
       <!-- Статистика гаража -->
-      <GarageStatistics/>
+      <GarageStatistics :motorcycles="motorcycles" />
 
       <!-- Список мотоциклов -->
-      <div class="garage-grid">
+      <div class="motorcycles-toolbar"><h2>Мотоциклы <span>{{ motorcycles.length }}</span></h2><div class="view-switch"><BaseButton size="sm" :variant="motorcycleView === 'grid' ? 'primary' : 'ghost'" title="Карточками" @click="motorcycleView = 'grid'"><i class="fa-solid fa-grip" /></BaseButton><BaseButton size="sm" :variant="motorcycleView === 'list' ? 'primary' : 'ghost'" title="Списком" @click="motorcycleView = 'list'"><i class="fa-solid fa-list" /></BaseButton></div></div><div class="garage-grid" :class="{ 'garage-grid--list': motorcycleView === 'list' }">
         <MotorcycleCard
           v-for="moto in motorcycles"
           :key="moto.id"
           :motorcycle="moto"
+          :view="motorcycleView"
           @updated="refresh()"
         />
       </div>
@@ -219,8 +221,14 @@ onMounted(async () => {
   color: var(--color-danger) !important;
 }
 
-.garage-grid {
+.motorcycles-toolbar { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); margin:var(--space-2) 0; }
+.motorcycles-toolbar h2 { font-size:var(--text-lg); font-weight:var(--fw-semibold); }
+.motorcycles-toolbar h2 span { color:var(--color-text-tertiary); font-size:var(--text-sm); margin-left:var(--space-1); }
+.view-switch { display:flex; gap:2px; padding:3px; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); }
+.garage-grid { display:grid;
   gap: var(--space-4);
+
+  &.garage-grid--list { grid-template-columns:1fr; }
 
   @include sm-up {
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
