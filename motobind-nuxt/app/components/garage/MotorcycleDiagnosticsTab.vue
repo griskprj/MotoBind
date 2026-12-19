@@ -9,12 +9,33 @@ const props = defineProps<{
 }>()
 
 const selectedSymptoms = ref<Set<string>>(new Set())
+const symptomSearch = ref('')
+const completedPlanSteps = ref<string[]>([])
+const popularSymptomIds = ['engine_wont_start', 'engine_rough_idle', 'engine_loss_power', 'engine_noise', 'engine_oil_leak', 'battery_dead']
 const answers = ref<Record<string, string>>({})
 const results = ref<any[]>([])
 const hasDiagnosed = ref(false)
 const selectedRule = ref<any>(null)
 
 const symptomsByGroup = (groupId: string) => SYMPTOMS.filter(s => s.group === groupId)
+const popularSymptoms = computed(() => popularSymptomIds.map(id => SYMPTOM_BY_ID[id]).filter(Boolean))
+const filteredSymptoms = computed(() => {
+  const query = symptomSearch.value.trim().toLocaleLowerCase('ru-RU')
+  if (!query) return []
+  return SYMPTOMS.filter(symptom => symptom.label.toLocaleLowerCase('ru-RU').includes(query))
+})
+const primaryResult = computed(() => results.value[0] || null)
+const planSteps = computed(() => primaryResult.value?.steps || [])
+function togglePlanStep(title: string) {
+  completedPlanSteps.value = completedPlanSteps.value.includes(title)
+    ? completedPlanSteps.value.filter(item => item !== title)
+    : [...completedPlanSteps.value, title]
+}
+function selectSystem(groupId: string) {
+  activeZoneFilter.value = null
+  activeSystemFilter.value = activeSystemFilter.value === groupId ? null : groupId
+  symptomSearch.value = ''
+}
 
 const DRIVE_TYPE_LABELS: Record<string, string> = {
   chain: 'Цепной привод',
@@ -43,6 +64,7 @@ function toggleSymptom(id: string) {
 }
 
 const activeZoneFilter = ref<string | null>(null)
+const activeSystemFilter = ref<string | null>(null)
 
 const ZONE_LABELS: Record<string, string> = {
   engine: 'Двигатель',
@@ -71,7 +93,7 @@ const SYMPTOM_GROUP_BY_ZONE: Record<string, string> = {
 }
 
 const activeFilterGroupId = computed(() =>
-  activeZoneFilter.value ? SYMPTOM_GROUP_BY_ZONE[activeZoneFilter.value] || null : null,
+  activeSystemFilter.value || (activeZoneFilter.value ? SYMPTOM_GROUP_BY_ZONE[activeZoneFilter.value] || null : null),
 )
 const activeFilterGroupLabel = computed(() =>
   SYMPTOM_GROUPS.find(group => group.id === activeFilterGroupId.value)?.label || '',
@@ -163,6 +185,7 @@ const activeZones = computed(() => {
 })
 
 function onZoneClick(zoneId: string) {
+  activeSystemFilter.value = null
   activeZoneFilter.value = activeZoneFilter.value === zoneId ? null : zoneId
   results.value = []
   hasDiagnosed.value = false
@@ -171,6 +194,7 @@ function onZoneClick(zoneId: string) {
 
 function clearZoneFilter() {
   activeZoneFilter.value = null
+  activeSystemFilter.value = null
   results.value = []
   hasDiagnosed.value = false
   selectedRule.value = null
@@ -188,10 +212,12 @@ function runDiagnostics() {
 function reset() {
   selectedSymptoms.value = new Set()
   activeZoneFilter.value = null
+  activeSystemFilter.value = null
   answers.value = {}
   results.value = []
   hasDiagnosed.value = false
   selectedRule.value = null
+  completedPlanSteps.value = []
 }
 
 function startSteps(rule: any) {
@@ -211,575 +237,239 @@ const selectedSymptomLabels = computed(() =>
 
 <template>
   <div class="diagnostics-tab">
-    <!-- 1. Баннер -->
-    <div class="diag-banner">
-      <div class="banner-icon">
-        <i class="fa-solid fa-heart-pulse"></i>
+    <section class="diag-banner">
+      <div class="banner-icon"><i class="fa-solid fa-heart-pulse"></i></div>
+      <div>
+        <h2>Диагностика неисправностей</h2>
+        <p>Определите возможную причину проблемы и получите пошаговый план проверки.</p>
       </div>
-      <div class="banner-content">
-        <h2 class="banner-title">Диагностика неисправностей</h2>
-        <p class="banner-subtitle">Найдите возможную причину проблемы и пошаговый план проверки для вашего мотоцикла</p>
-      </div>
-    </div>
+    </section>
 
-    <div v-if="vehicleProfile" class="vehicle-profile">
-      <i class="fa-solid fa-motorcycle" aria-hidden="true"></i>
-      <span>{{ vehicleProfile }}</span>
-    </div>
+    <div class="diagnostic-grid">
+      <section class="panel symptom-panel">
+        <header class="panel-heading">
+          <div class="heading-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
+          <div><h3>Опишите проблему</h3><p>Выберите симптомы или укажите их вручную, чтобы сузить круг причин.</p></div>
+        </header>
 
-    <!-- 2. Симптомы -->
-    <section class="block">
-      <div class="block-header">
-        <h3 class="block-title">Что происходит?</h3>
-        <span v-if="diagnosticSymptoms.size > 0" class="selected-count">
-          Выбрано: {{ diagnosticSymptoms.size }}
-        </span>
-      </div>
+        <label class="symptom-search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input v-model="symptomSearch" type="search" placeholder="Поиск симптома..." />
+          <button v-if="symptomSearch" type="button" aria-label="Очистить поиск" @click="symptomSearch = ''">×</button>
+        </label>
 
-      <div class="symptom-groups">
-        <div v-for="group in visibleSymptomGroups" :key="group.id" class="symptom-group">
-          <h4 class="group-title">
-            <i :class="group.icon"></i> {{ group.label }}
-          </h4>
+        <div v-if="symptomSearch" class="search-results">
+          <button v-for="symptom in filteredSymptoms" :key="symptom.id" type="button"
+            class="symptom-chip" :class="{ active: selectedSymptoms.has(symptom.id) }"
+            @click="toggleSymptom(symptom.id)">
+            <i :class="symptom.icon"></i>{{ symptom.label }}
+          </button>
+          <p v-if="!filteredSymptoms.length" class="muted">Ничего не найдено.</p>
+        </div>
+        <template v-else>
+          <div class="subsection-title">Популярные симптомы</div>
           <div class="symptom-chips">
-            <button
-              v-for="s in symptomsByGroup(group.id)"
-              :key="s.id"
-              class="symptom-chip"
-              :class="{ active: selectedSymptoms.has(s.id) }"
-              @click="toggleSymptom(s.id)"
-            >
-              <i :class="s.icon"></i> {{ s.label }}
+            <button v-for="symptom in popularSymptoms" :key="symptom.id" type="button"
+              class="symptom-chip" :class="{ active: selectedSymptoms.has(symptom.id) }"
+              @click="toggleSymptom(symptom.id)">
+              <i :class="symptom.icon"></i>{{ symptom.label }}
             </button>
           </div>
+        </template>
+
+        <div class="subsection-title systems-title">По системам</div>
+        <div class="system-grid">
+          <button v-for="group in SYMPTOM_GROUPS" :key="group.id" type="button" class="system-button"
+            :class="{ active: activeFilterGroupId === group.id }" @click="selectSystem(group.id)">
+            <i :class="group.icon"></i><span>{{ group.label }}</span><i class="fa-solid fa-chevron-right arrow"></i>
+          </button>
         </div>
-      </div>
-    </section>
 
-    <div v-if="activeZoneFilter" class="zone-filter-notice">
-      <p>Узел схемы: {{ activeZoneLabel }} · группа: {{ activeFilterGroupLabel }}. Остальные выбранные симптомы сохранены и не участвуют в этом запуске.</p>
-      <button type="button" @click="clearZoneFilter">Показать все зоны</button>
-    </div>
-
-    <DiagnosticSafetyNotices :alerts="safetyAlerts" />
-
-    <div v-if="drivetrainMismatch" class="diagnostic-context-warning" role="status">
-      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-      <p>В профиле указан {{ drivetrainLabel }}, но выбраны симптомы цепи. Проверьте, что тип привода и симптомы указаны верно.</p>
-    </div>
-
-    <section v-if="plannedMaintenanceAtMileage.length" class="diagnostic-maintenance-context">
-      <h4>План обслуживания по выбранным узлам</h4>
-      <ul>
-        <li v-for="item in plannedMaintenanceAtMileage" :key="item.id">
-          {{ item.title }}: в плане указано {{ item.planned_mileage?.toLocaleString('ru-RU') }} км, текущий пробег — {{ motorcycle.mileage?.toLocaleString('ru-RU') }} км.
-        </li>
-      </ul>
-      <p>Это сведения из вашей записи обслуживания, а не подтверждение причины неисправности.</p>
-    </section>
-
-    <!-- 3. Вопросы -->
-    <section v-if="diagnosticSymptoms.size > 0 && !hasDiagnosed" class="block">
-      <div class="block-header">
-        <h3 class="block-title">Уточняющие вопросы</h3>
-        <button class="reset-link" @click="reset">
-          <i class="fa-solid fa-rotate-right"></i> Сбросить
-        </button>
-      </div>
-
-      <div class="selected-symptoms">
-        <span
-          v-for="label in selectedSymptomLabels"
-          :key="label"
-          class="selected-tag"
-        >
-          {{ label }}
-        </span>
-      </div>
-
-      <div v-if="relevantQuestions.length === 0" class="empty-state">
-        <i class="fa-solid fa-circle-info"></i>
-        <p>Для выбранных симптомов уточняющих вопросов нет. Нажмите «Диагностировать».</p>
-      </div>
-
-      <div v-else class="questions-list">
-        <div v-for="q in relevantQuestions" :key="q.id" class="question-item">
-          <p class="question-text">{{ q.text }}</p>
-          <div class="question-options">
-            <button
-              v-for="opt in q.options"
-              :key="opt.id"
-              class="option-chip"
-              :class="{ active: answers[q.id] === opt.id }"
-              @click="selectAnswer(q.id, opt.id)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
+        <div v-if="activeZoneFilter" class="zone-filter-notice">
+          <span>Выбран узел: {{ activeZoneLabel }} · {{ activeFilterGroupLabel }}</span>
+          <button type="button" @click="clearZoneFilter">Сбросить</button>
         </div>
-      </div>
 
-      <div class="block-actions">
-        <BaseButton
-          variant="primary"
-          :disabled="!allQuestionsAnswered"
-          @click="runDiagnostics"
-        >
-          <i class="fa-solid fa-bolt"></i> Диагностировать
-        </BaseButton>
-      </div>
-    </section>
-
-    <!-- 4. Результаты -->
-    <section v-if="hasDiagnosed" class="block">
-      <div class="block-header">
-        <h3 class="block-title">{{ results.length ? 'Возможные причины' : 'Результат диагностики' }}</h3>
-        <button class="reset-link" @click="reset">
-          <i class="fa-solid fa-rotate-right"></i> Пройти заново
-        </button>
-      </div>
-
-      <div v-if="results.length === 0" class="empty-state">
-        <i class="fa-solid fa-circle-question"></i>
-        <p>Точной причины не найдено. Рекомендуем обратиться к мастеру.</p>
-      </div>
-
-      <div v-else class="results-list">
-        <p class="result-method-note">Это возможные причины по совпавшим признакам, а не подтверждённый диагноз. Противоречащие ответы исключают причину из списка.</p>
-        <div
-          v-for="r in results"
-          :key="r.id"
-          class="result-card"
-          :class="`severity-${r.severity}`"
-        >
-          <div class="result-top">
-            <div class="result-icon">
-              <i class="fa-solid fa-triangle-exclamation"></i>
-            </div>
-            <div class="result-main">
-              <h4 class="result-title">{{ r.title }}</h4>
-              <p class="result-cause">{{ r.cause }}</p>
-              <p class="result-advice">{{ r.advice }}</p>
-              <p v-if="r.matchEvidence.length" class="result-evidence">
-                <strong>Совпали признаки:</strong> {{ r.matchEvidence.join(' · ') }}
-              </p>
+        <div v-if="diagnosticSymptoms.size && !hasDiagnosed" class="questions-inline">
+          <div class="subsection-title">Уточняющие вопросы</div>
+          <div v-for="q in relevantQuestions" :key="q.id" class="question-item">
+            <p>{{ q.text }}</p>
+            <div class="question-options">
+              <button v-for="opt in q.options" :key="opt.id" type="button" class="option-chip"
+                :class="{ active: answers[q.id] === opt.id }" @click="selectAnswer(q.id, opt.id)">{{ opt.label }}</button>
             </div>
           </div>
-          <div class="result-actions">
-            <BaseButton variant="primary" size="sm" @click="startSteps(r)">
-              <i class="fa-solid fa-play"></i> Начать пошаговую диагностику
+          <div class="diagnose-actions">
+            <button type="button" class="text-button" @click="reset">Сбросить</button>
+            <BaseButton variant="primary" :disabled="!allQuestionsAnswered" @click="runDiagnostics">
+              <i class="fa-solid fa-bolt"></i> Диагностировать
             </BaseButton>
           </div>
         </div>
-      </div>
-    </section>
+        <div v-if="drivetrainMismatch" class="context-warning" role="status">
+          <i class="fa-solid fa-circle-info"></i>
+          <span>В профиле указан {{ drivetrainLabel }}, но выбраны симптомы цепи. Проверьте тип привода.</span>
+        </div>
+        <DiagnosticSafetyNotices :alerts="safetyAlerts" />
+      </section>
 
-    <DiagnosticsZones
-      :active-zones="activeZones"
-      @zone-click="onZoneClick"
-    />
+      <section class="panel zones-panel">
+        <header class="panel-heading">
+          <div class="heading-icon"><i class="fa-solid fa-motorcycle"></i></div>
+          <div><h3>Диагностика по узлу</h3><p>Выберите узел на схеме мотоцикла, чтобы посмотреть типичные неисправности.</p></div>
+        </header>
+        <DiagnosticsZones :active-zones="activeZones" @zone-click="onZoneClick" />
+      </section>
 
-    <!-- 5. Модалка с шагами -->
-    <DiagnosticsStep
-      v-if="selectedRule"
-      :rule="selectedRule"
-      @close="closeSteps"
-    />
+      <section class="panel causes-panel">
+        <header class="panel-heading">
+          <div class="heading-icon"><i class="fa-solid fa-bullseye"></i></div>
+          <div><h3>Возможные причины</h3><p>На основе выбранных симптомов.</p></div>
+          <span v-if="results.length" class="count-pill">{{ results.length }}</span>
+        </header>
+        <div v-if="!hasDiagnosed" class="empty-inline">
+          Выберите симптомы и ответьте на уточняющие вопросы, чтобы увидеть возможные причины.
+        </div>
+        <div v-else-if="!results.length" class="empty-inline">
+          Точной причины не найдено. Проверьте выбранные симптомы или обратитесь к специалисту.
+        </div>
+        <template v-else>
+          <p class="result-method-note">Это вероятные причины, а не подтверждённый диагноз.</p>
+          <button v-for="(result, index) in results" :key="result.id" type="button" class="cause-row"
+            :class="{ selected: selectedRule?.id === result.id }" @click="startSteps(result)">
+            <span class="cause-dot" :class="'severity-' + result.severity"></span>
+            <span class="cause-copy"><strong>{{ result.title }}</strong><small>{{ result.cause }}</small></span>
+            <span class="severity-pill" :class="'severity-' + result.severity">
+              {{ index === 0 ? 'Высокая' : index === 1 ? 'Средняя' : 'Низкая' }}
+            </span>
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </template>
+        <div v-if="hasDiagnosed" class="causes-footer">
+          <button type="button" class="text-button" @click="reset"><i class="fa-solid fa-rotate-right"></i> Пройти заново</button>
+        </div>
+      </section>
+
+      <section class="panel plan-panel">
+        <header class="panel-heading">
+          <div class="heading-icon"><i class="fa-regular fa-clipboard"></i></div>
+          <div><h3>План проверки</h3><p>Рекомендуемый порядок действий для диагностики.</p></div>
+        </header>
+        <div v-if="!primaryResult" class="empty-inline">
+          После диагностики здесь появятся последовательные шаги проверки.
+        </div>
+        <div v-else-if="planSteps.length" class="plan-list">
+          <button v-for="(step, index) in planSteps" :key="step.title" type="button" class="plan-step"
+            :class="{ completed: completedPlanSteps.includes(step.title) }" @click="togglePlanStep(step.title)">
+            <span class="step-number"><i v-if="completedPlanSteps.includes(step.title)" class="fa-solid fa-check"></i><template v-else>{{ index + 1 }}</template></span>
+            <span class="step-copy"><strong>{{ step.title }}</strong><small>{{ step.description }}</small></span>
+            <i class="fa-solid fa-chevron-right step-chevron"></i>
+          </button>
+          <p class="plan-progress">{{ completedPlanSteps.length }} из {{ planSteps.length }} шагов отмечено</p>
+          <button type="button" class="start-plan" @click="startSteps(primaryResult)">
+            Открыть пошаговую инструкцию <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+        <div v-else class="empty-inline">Для этой причины пока нет пошагового плана.</div>
+      </section>
+    </div>
+
+    <div v-if="plannedMaintenanceAtMileage.length" class="diagnostic-maintenance-context">
+      <h4>План обслуживания по выбранным узлам</h4>
+      <ul><li v-for="item in plannedMaintenanceAtMileage" :key="item.id">
+        {{ item.title }}: запланировано на {{ item.planned_mileage?.toLocaleString('ru-RU') }} км; текущий пробег — {{ motorcycle.mileage?.toLocaleString('ru-RU') }} км.
+      </li></ul>
+      <p>Это данные из плана обслуживания, а не подтверждение причины неисправности.</p>
+    </div>
+
+    <DiagnosticsStep v-if="selectedRule" :rule="selectedRule" @close="closeSteps" />
   </div>
 </template>
 
 <style scoped lang="scss">
-@use '~/assets/styles/breakpoints' as *;
-
-.diagnostics-tab {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  color: var(--color-text-primary);
+.diagnostics-tab { display:flex; flex-direction:column; gap:var(--space-3); color:var(--color-text-primary); min-width:0; }
+.diag-banner { display:flex; align-items:center; gap:var(--space-4); padding:var(--space-4); border:1px solid rgba(168,85,247,.25); border-radius:var(--radius-lg); background:rgba(112,0,255,.09); }
+.banner-icon,.heading-icon { display:grid; place-items:center; flex:0 0 2.8rem; width:2.8rem; height:2.8rem; border-radius:var(--radius-md); background:rgba(112,0,255,.16); color:#b47aff; font-size:1.35rem; }
+.diag-banner h2 { margin:0 0 .2rem; font-size:var(--text-lg); font-weight:var(--fw-bold); }
+.diag-banner p,.panel-heading p { margin:0; color:var(--color-text-secondary); font-size:var(--text-sm); line-height:1.45; }
+.diagnostic-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-3); align-items:stretch; }
+.panel { min-width:0; padding:var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); }
+.panel-heading { display:flex; align-items:center; gap:var(--space-3); margin-bottom:var(--space-3); min-width:0; }
+.panel-heading>div:nth-child(2) { min-width:0; flex:1; }
+.panel-heading h3 { margin:0 0 .15rem; font-size:var(--text-base); font-weight:var(--fw-semibold); }
+.heading-icon { width:2.35rem; height:2.35rem; flex-basis:2.35rem; background:transparent; color:var(--color-text-secondary); font-size:1.2rem; }
+.symptom-search { display:flex; align-items:center; gap:.6rem; min-height:2.55rem; padding:0 .8rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-text-secondary); }
+.symptom-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--color-text-primary); font:inherit; font-size:var(--text-sm); }
+.symptom-search button { border:0; background:none; color:var(--color-text-secondary); font-size:1.2rem; cursor:pointer; }
+.subsection-title { margin:.8rem 0 .5rem; color:var(--color-text-secondary); font-size:var(--text-sm); font-weight:var(--fw-semibold); }
+.symptom-chips,.search-results { display:flex; flex-wrap:wrap; gap:.45rem; }
+.symptom-chip { display:inline-flex; align-items:center; gap:.4rem; padding:.45rem .7rem; border:1px solid var(--color-border); border-radius:999px; background:var(--color-surface-secondary); color:var(--color-text-primary); font:inherit; font-size:var(--text-xs); cursor:pointer; }
+.symptom-chip:hover,.symptom-chip.active { border-color:var(--color-brand); background:var(--color-brand-soft); color:var(--color-brand); }
+.systems-title { margin-top:.85rem; }
+.system-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.4rem; }
+.system-button { display:flex; align-items:center; gap:.5rem; min-width:0; padding:.6rem .65rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-text-primary); text-align:left; font:inherit; font-size:var(--text-xs); cursor:pointer; }
+.system-button>span { flex:1; min-width:0; }
+.system-button .arrow { color:var(--color-text-tertiary); font-size:.65rem; }
+.system-button.active,.system-button:hover { border-color:var(--color-brand); color:var(--color-brand); }
+.zones-panel :deep(.zones-title),.zones-panel :deep(.zones-legend) { display:none; }
+.zones-panel :deep(.zones-widget) { gap:0; height:100%; }
+.zones-panel :deep(.bike-schema-wrapper) { flex:1; display:flex; align-items:center; padding:.2rem; border:0; background:radial-gradient(circle at center,rgba(112,0,255,.16),transparent 68%); }
+.zones-panel :deep(.bike-schema) { width:100%; aspect-ratio:400/240; }
+.zones-panel :deep(.zone-marker) { width:clamp(25px,2.4vw,34px); height:clamp(25px,2.4vw,34px); border:1px solid var(--color-brand); background:rgba(15,15,22,.92); color:#fff; }
+.causes-panel,.plan-panel { min-height:14rem; }
+.count-pill { display:grid; place-items:center; min-width:1.5rem; height:1.5rem; border-radius:50%; background:var(--color-surface-secondary); color:var(--color-text-secondary); font-size:var(--text-xs); }
+.empty-inline { padding:1rem .7rem; border:1px dashed var(--color-border); border-radius:var(--radius-md); color:var(--color-text-tertiary); text-align:center; font-size:var(--text-sm); line-height:1.5; }
+.result-method-note { margin:0 0 .55rem; color:var(--color-text-tertiary); font-size:var(--text-xs); }
+.cause-row { display:flex; align-items:center; gap:.65rem; width:100%; padding:.65rem .5rem; border:0; border-bottom:1px solid var(--color-border); background:transparent; color:var(--color-text-primary); text-align:left; cursor:pointer; }
+.cause-row:last-of-type { border-bottom:0; }
+.cause-row.selected,.cause-row:hover { border-radius:var(--radius-md); background:var(--color-brand-soft); }
+.cause-dot { width:.65rem; height:.65rem; flex:0 0 .65rem; border-radius:50%; background:#f97316; }
+.cause-dot.severity-danger { background:#ef4444; }.cause-dot.severity-warning { background:#eab308; }.cause-dot.severity-info { background:#f97316; }
+.cause-copy { display:flex; flex:1; min-width:0; flex-direction:column; gap:.15rem; }
+.cause-copy strong { font-size:var(--text-sm); font-weight:var(--fw-semibold); }
+.cause-copy small { overflow:hidden; color:var(--color-text-secondary); font-size:var(--text-xs); text-overflow:ellipsis; }
+.severity-pill { padding:.3rem .55rem; border-radius:999px; background:rgba(234,179,8,.13); color:#eab308; font-size:var(--text-xs); white-space:nowrap; }
+.severity-pill.severity-danger { background:rgba(239,68,68,.13); color:#ef4444; }.severity-pill.severity-info { background:rgba(34,197,94,.13); color:#22c55e; }
+.causes-footer { display:flex; justify-content:flex-end; padding-top:.5rem; }
+.text-button { border:0; background:none; color:var(--color-brand); font:inherit; font-size:var(--text-sm); cursor:pointer; }
+.plan-list { display:flex; flex-direction:column; }
+.plan-step { display:flex; align-items:center; gap:.7rem; width:100%; padding:.65rem .1rem; border:0; border-bottom:1px solid var(--color-border); background:transparent; color:var(--color-text-primary); text-align:left; cursor:pointer; }
+.step-number { display:grid; place-items:center; width:1.8rem; height:1.8rem; flex:0 0 1.8rem; border:1px solid var(--color-border); border-radius:50%; color:var(--color-text-secondary); font-size:var(--text-xs); }
+.plan-step.completed .step-number { border-color:var(--color-brand); background:var(--color-brand); color:white; }
+.step-copy { display:flex; flex:1; min-width:0; flex-direction:column; gap:.15rem; }
+.step-copy strong { font-size:var(--text-sm); font-weight:var(--fw-semibold); }
+.step-copy small { color:var(--color-text-secondary); font-size:var(--text-xs); line-height:1.4; }
+.step-chevron { color:var(--color-text-tertiary); font-size:.7rem; }
+.plan-progress { margin:.6rem 0; color:var(--color-text-tertiary); font-size:var(--text-xs); }
+.start-plan { display:flex; align-items:center; justify-content:center; gap:.5rem; width:100%; margin-top:.35rem; padding:.65rem; border:1px solid var(--color-brand); border-radius:var(--radius-md); background:var(--color-brand-soft); color:var(--color-brand); font:inherit; font-size:var(--text-sm); cursor:pointer; }
+.questions-inline { margin-top:.9rem; padding-top:.7rem; border-top:1px solid var(--color-border); }
+.question-item { padding:.55rem 0; }.question-item p { margin:0 0 .45rem; font-size:var(--text-sm); }
+.question-options { display:flex; flex-wrap:wrap; gap:.35rem; }
+.option-chip { padding:.4rem .6rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-text-secondary); font:inherit; font-size:var(--text-xs); cursor:pointer; }
+.option-chip.active { border-color:var(--color-brand); background:var(--color-brand-soft); color:var(--color-brand); }
+.diagnose-actions { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-top:.7rem; }
+.zone-filter-notice,.context-warning { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-top:.6rem; color:var(--color-text-secondary); font-size:var(--text-xs); }
+.zone-filter-notice button { border:0; background:none; color:var(--color-brand); cursor:pointer; }
+.context-warning { justify-content:flex-start; color:#eab308; }
+.diagnostic-maintenance-context { padding:var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); color:var(--color-text-secondary); font-size:var(--text-sm); }
+.diagnostic-maintenance-context h4 { margin-bottom:.5rem; color:var(--color-text-primary); font-weight:var(--fw-semibold); }
+.diagnostic-maintenance-context ul { padding-left:1.2rem; }.diagnostic-maintenance-context>p { margin-top:.5rem; color:var(--color-text-tertiary); font-size:var(--text-xs); }
+@media(max-width:1050px) { .diagnostic-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .system-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:760px) {
+  .diagnostic-grid { grid-template-columns:1fr; }
+  .zones-panel { min-height:19rem; }
+  .zones-panel :deep(.bike-schema) { max-width:34rem; margin:auto; }
+  .causes-panel { order:3; }.plan-panel { order:4; }
 }
-
-/* Баннер */
-.vehicle-profile {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-
-  i {
-    color: var(--color-brand);
-  }
-}
-
-.diagnostic-context-warning,
-.diagnostic-maintenance-context {
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-}
-
-.diagnostic-context-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  border-color: rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.08);
-
-  i {
-    margin-top: 2px;
-    color: #f59e0b;
-  }
-}
-
-.diagnostic-maintenance-context {
-  h4 {
-    margin-bottom: var(--space-2);
-    color: var(--color-text-primary);
-    font-weight: var(--fw-semibold);
-  }
-
-  ul {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding-left: var(--space-5);
-  }
-
-  > p {
-    margin-top: var(--space-2);
-    color: var(--color-text-tertiary);
-    font-size: var(--text-xs);
-  }
-}
-
-.diag-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  background: linear-gradient(90deg, rgba(112, 0, 255, 0.15) 0%, rgba(20, 20, 25, 1) 100%);
-  border-radius: var(--radius-lg);
-  border: 1px solid rgba(112, 0, 255, 0.3);
-}
-
-.banner-icon {
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  background: rgba(112, 0, 255, 0.2);
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #a855f7;
-  font-size: 24px;
-}
-
-.banner-title {
-  font-size: var(--text-xl);
-  font-weight: var(--fw-bold);
-  margin-bottom: var(--space-1);
-}
-
-.banner-subtitle {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-
-/* Блоки */
-.block {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-}
-
-.block-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-3);
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.block-title {
-  font-size: var(--text-lg);
-  font-weight: var(--fw-semibold);
-}
-
-.zone-filter-notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-brand);
-  border-radius: var(--radius-md);
-  background: var(--color-brand-soft);
-  color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-
-  button {
-    flex-shrink: 0;
-    border: 0;
-    background: transparent;
-    color: var(--color-brand);
-    font-weight: var(--fw-semibold);
-    cursor: pointer;
-  }
-}
-
-.selected-count {
-  font-size: var(--text-xs);
-  color: var(--color-brand);
-  background: var(--color-brand-soft);
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-}
-
-.reset-link {
-  background: none;
-  border: none;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  transition: color 0.2s;
-
-  &:hover {
-    color: var(--color-brand);
-  }
-}
-
-/* Симптомы */
-.symptom-groups {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-4);
-
-  @include md-up {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  @include lg-up {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-.symptom-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.group-title {
-  font-size: var(--text-xs);
-  font-weight: var(--fw-semibold);
-  text-transform: uppercase;
-  color: var(--color-text-tertiary);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.symptom-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.symptom-chip {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-secondary);
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-
-  &:hover {
-    border-color: var(--color-brand);
-    color: var(--color-brand);
-  }
-
-  &.active {
-    background: var(--color-brand);
-    border-color: var(--color-brand);
-    color: #fff;
-  }
-
-  i {
-    font-size: 12px;
-  }
-}
-
-/* Выбранные теги */
-.selected-symptoms {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-
-.selected-tag {
-  font-size: var(--text-xs);
-  padding: 4px 10px;
-  border-radius: var(--radius-full);
-  background: rgba(112, 0, 255, 0.15);
-  color: #a855f7;
-  border: 1px solid rgba(112, 0, 255, 0.3);
-}
-
-/* Вопросы */
-.questions-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.question-item {
-  padding: var(--space-3);
-  background: var(--color-surface-secondary);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-}
-
-.question-text {
-  font-size: var(--text-sm);
-  font-weight: var(--fw-medium);
-  margin-bottom: var(--space-2);
-}
-
-.question-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.option-chip {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all 0.2s;
-
-  &:hover {
-    border-color: var(--color-brand);
-  }
-
-  &.active {
-    background: var(--color-brand);
-    border-color: var(--color-brand);
-    color: #fff;
-  }
-}
-
-.block-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--space-4);
-}
-
-/* Результаты */
-.results-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.result-card {
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-secondary);
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-border);
-
-  &.severity-danger { border-left-color: #ef4444; }
-  &.severity-warning { border-left-color: #f59e0b; }
-  &.severity-info { border-left-color: #3b82f6; }
-}
-
-.result-top {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-}
-
-.result-icon {
-  color: var(--color-text-tertiary);
-  font-size: 18px;
-  margin-top: 2px;
-  flex-shrink: 0;
-}
-
-.result-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.result-title {
-  font-size: var(--text-base);
-  font-weight: var(--fw-semibold);
-  margin-bottom: var(--space-1);
-}
-
-.result-cause,
-.result-advice {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  margin-bottom: var(--space-1);
-}
-
-.result-advice {
-  color: var(--color-text-primary);
-}
-
-.result-method-note {
-  color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-}
-
-.result-evidence {
-  margin-top: var(--space-2);
-  color: var(--color-text-secondary);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-}
-
-.result-actions {
-  margin-top: var(--space-3);
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* Пустое состояние */
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-6);
-  color: var(--color-text-tertiary);
-  text-align: center;
-  background: var(--color-surface-secondary);
-  border-radius: var(--radius-md);
-  border: 1px dashed var(--color-border);
-
-  i { font-size: 28px; }
-  p { font-size: var(--text-sm); }
+@media(max-width:520px) {
+  .diag-banner { align-items:flex-start; padding:.85rem; }
+  .banner-icon { width:2.3rem; height:2.3rem; flex-basis:2.3rem; font-size:1.1rem; }
+  .diag-banner h2 { font-size:var(--text-base); }
+  .panel { padding:.85rem; }
+  .panel-heading { gap:.5rem; }
+  .heading-icon { width:2rem; height:2rem; flex-basis:2rem; }
+  .system-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cause-row { gap:.45rem; }.severity-pill { display:none; }
+  .zones-panel { min-height:15rem; }
 }
 </style>
