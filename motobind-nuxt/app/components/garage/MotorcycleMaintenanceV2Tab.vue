@@ -34,6 +34,9 @@ const completion = reactive({ completed_date: today, completed_mileage: null as 
 
 const activeRecords = computed(() => records.value.filter(r => r.status !== 'cancelled'))
 const plannedRecords = computed(() => activeRecords.value.filter(r => r.status !== 'completed'))
+const plannedWorkItems = computed(() => plannedRecords.value.flatMap(record =>
+  record.works.filter(work => work.status !== 'completed').map(work => ({ record, work })),
+))
 const completedRecords = computed(() => activeRecords.value.filter(r => r.status === 'completed'))
 const currentMileage = computed(() => props.motorcycle.mileage ?? null)
 
@@ -315,33 +318,24 @@ watch(() => props.motorcycle.id, () => {
       <section class="records-section">
         <div class="section-head">
           <h3><i class="fa-regular fa-calendar"></i> План и текущие работы</h3>
-          <span>{{ plannedRecords.length }}</span>
+          <span>{{ plannedWorkItems.length }}</span>
         </div>
-        <div v-if="!plannedRecords.length" class="empty-state">Плановых обслуживаний пока нет.</div>
-        <article
-          v-for="record in plannedRecords"
-          :key="record.id"
-          class="record-card record-card--interactive"
-          tabindex="0"
-          role="button"
-          @click="viewingRecord = record"
-          @keydown.enter.prevent="viewingRecord = record"
-          @keydown.space.prevent="viewingRecord = record"
-        >
+        <div v-if="!plannedWorkItems.length" class="empty-state">Плановых обслуживаний пока нет.</div>
+        <article v-for="{ record, work } in plannedWorkItems" :key="work.id" class="record-card record-card--interactive" tabindex="0" role="button"
+          @click="viewingRecord = record" @keydown.enter.prevent="viewingRecord = record" @keydown.space.prevent="viewingRecord = record">
           <div class="record-symbol"><i class="fa-solid fa-wrench"></i></div>
           <div class="record-main">
-            <h4>{{ record.title }}</h4>
+            <h4>{{ work.title }}</h4>
             <span class="status" :class="recordStatusClass(record)">{{ recordStatusLabel(record) }}</span>
             <div class="record-meta">
-              <span v-if="record.planned_date"><i class="fa-regular fa-calendar"></i> {{ formatDate(record.planned_date) }}</span>
-              <span v-if="record.planned_mileage != null"><i class="fa-solid fa-gauge"></i> {{ formatMileage(record.planned_mileage) }}</span>
-              <span>{{ record.works.length }} {{ record.works.length === 1 ? 'работа' : 'работ' }}</span>
+              <span v-if="work.schedule_mode === 'custom' && work.planned_date"><i class="fa-regular fa-calendar"></i> {{ formatDate(work.planned_date) }}</span>
+              <span v-else-if="record.planned_date"><i class="fa-regular fa-calendar"></i> {{ formatDate(record.planned_date) }}</span>
+              <span v-if="work.schedule_mode === 'custom' && work.planned_mileage != null"><i class="fa-solid fa-gauge"></i> {{ formatMileage(work.planned_mileage) }}</span>
+              <span v-else-if="record.planned_mileage != null"><i class="fa-solid fa-gauge"></i> {{ formatMileage(record.planned_mileage) }}</span>
             </div>
           </div>
           <div class="record-menu" @click.stop>
-            <button type="button" class="icon-action" title="Действия" aria-label="Действия с обслуживанием" :aria-expanded="openMenuId === record.id" @click="toggleRecordMenu(record)">
-              <i class="fa-solid fa-ellipsis"></i>
-            </button>
+            <button type="button" class="icon-action" title="Действия" aria-label="Действия с обслуживанием" :aria-expanded="openMenuId === record.id" @click="toggleRecordMenu(record)"><i class="fa-solid fa-ellipsis"></i></button>
             <div v-if="openMenuId === record.id" class="record-menu-popover">
               <button type="button" @click="closeRecordMenu(); openEdit(record)"><i class="fa-solid fa-pen"></i> Изменить</button>
               <button type="button" @click="closeRecordMenu(); cancelRecord(record)"><i class="fa-solid fa-ban"></i> Отменить</button>
@@ -357,16 +351,8 @@ watch(() => props.motorcycle.id, () => {
           <span>{{ completedRecords.length }}</span>
         </div>
         <div v-if="!completedRecords.length" class="empty-state">Завершённых обслуживаний пока нет.</div>
-        <article
-          v-for="record in completedRecords"
-          :key="record.id"
-          class="record-card history-card record-card--interactive"
-          tabindex="0"
-          role="button"
-          @click="viewingRecord = record"
-          @keydown.enter.prevent="viewingRecord = record"
-          @keydown.space.prevent="viewingRecord = record"
-        >
+        <article v-for="record in completedRecords" :key="record.id" class="record-card history-card record-card--interactive" tabindex="0" role="button"
+          @click="viewingRecord = record" @keydown.enter.prevent="viewingRecord = record" @keydown.space.prevent="viewingRecord = record">
           <div class="record-symbol"><i class="fa-solid fa-wrench"></i></div>
           <div class="record-main">
             <h4>{{ record.title }}</h4>
@@ -378,9 +364,7 @@ watch(() => props.motorcycle.id, () => {
           </div>
           <strong class="record-price">{{ record.total_cost.toLocaleString('ru-RU') }} ₽</strong>
           <div class="record-menu" @click.stop>
-            <button type="button" class="icon-action" title="Действия" aria-label="Действия с обслуживанием" :aria-expanded="openMenuId === record.id" @click="toggleRecordMenu(record)">
-              <i class="fa-solid fa-ellipsis"></i>
-            </button>
+            <button type="button" class="icon-action" title="Действия" aria-label="Действия с обслуживанием" :aria-expanded="openMenuId === record.id" @click="toggleRecordMenu(record)"><i class="fa-solid fa-ellipsis"></i></button>
             <div v-if="openMenuId === record.id" class="record-menu-popover">
               <button type="button" @click="closeRecordMenu(); openEdit(record)"><i class="fa-solid fa-pen"></i> Изменить</button>
               <button type="button" class="danger" @click="closeRecordMenu(); deleteRecord(record)"><i class="fa-solid fa-trash"></i> Удалить</button>
@@ -489,11 +473,14 @@ watch(() => props.motorcycle.id, () => {
 .details-work-list li div { display:flex; flex-direction:column; gap:.2rem; }
 .details-work-list small { color:var(--color-text-secondary); }
 .details-work-list li>span { white-space:nowrap; font-size:.85rem; }
-.record-card { display:flex; align-items:center; gap:.9rem; min-width:0; padding:.9rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); margin-bottom:.65rem; }
+.record-card { display:flex; align-items:center; gap:.9rem; min-width:0; min-height:82px; padding:.85rem 1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); margin-bottom:.55rem; }
 .record-symbol { display:grid; place-items:center; width:3.25rem; height:3.25rem; flex:0 0 3.25rem; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:1.35rem; }
 .record-main { flex:1; min-width:0; }
 .record-main h4 { margin:0 0 .35rem; font-size:.95rem; }
 .record-main .record-meta { margin:.45rem 0 0; }
+.records-section { padding:1rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); }
+.records-section .section-head { padding-bottom:.75rem; border-bottom:1px solid var(--color-border); }
+.records-section .section-head h3 { display:flex; align-items:center; gap:.65rem; }
 .record-price { white-space:nowrap; font-size:.95rem; }
 .record-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
 .record-head h4 { margin:0 0 .35rem; font-size:.95rem; }

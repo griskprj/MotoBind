@@ -135,7 +135,7 @@ onMounted(load)
 <template>
   <section class="templates-panel">
     <header class="templates-head">
-      <div><h3>Шаблоны обслуживания</h3><p>Сохраняйте типовые наборы работ и применяйте их повторно.</p></div>
+      <div class="templates-heading"><div class="templates-head-icon"><i class="fa-solid fa-layer-group"></i></div><div><h3>Шаблоны обслуживания</h3><p>Сохранённые типовые наборы работ для быстрого создания ТО.</p></div></div>
       <BaseButton size="sm" variant="secondary" @click="openCreate"><i class="fa-solid fa-plus"></i> Создать шаблон</BaseButton>
     </header>
     <div v-if="loading" class="templates-empty">Загружаем шаблоны…</div>
@@ -190,8 +190,10 @@ onMounted(load)
 </template>
 
 <style scoped lang="scss">
-.templates-panel { display:flex; flex-direction:column; gap:.9rem; }
+.templates-panel { display:flex; flex-direction:column; gap:.9rem; padding:1rem 1.15rem; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); }
 .templates-head,.template-card-head,.works-title,.dialog-head,.dialog-actions { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.templates-heading { display:flex; align-items:center; gap:.9rem; min-width:0; }
+.templates-head-icon { display:grid; place-items:center; width:2.5rem; height:2.5rem; flex:0 0 2.5rem; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:1.3rem; }
 .templates-head h3 { margin:0; font-size:1.05rem; }
 .templates-head p { margin:.3rem 0 0; color:var(--color-text-secondary); font-size:.85rem; }
 .template-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.8rem; }
@@ -210,7 +212,7 @@ onMounted(load)
 .template-description { color:var(--color-text-secondary); font-size:.85rem; }
 .template-card ul { margin:.75rem 0; padding-left:1.2rem; font-size:.85rem; }
 .template-card li+li { margin-top:.25rem; }
-.template-actions { display:flex; align-items:center; justify-content:space-between; gap:.8rem; flex-wrap:wrap; padding-top:.7rem; border-top:1px solid var(--color-border); }
+
 .icon-actions { display:flex; align-items:center; gap:.35rem; }
 .icon-action { display:inline-grid; place-items:center; width:2.15rem; height:2.15rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-text-secondary); cursor:pointer; transition:background .15s ease,color .15s ease,border-color .15s ease; }
 .icon-action:hover { color:var(--color-brand); border-color:var(--color-brand); }
@@ -231,6 +233,6 @@ onMounted(load)
 .dialog-actions { justify-content:flex-end; }
 .apply-title { margin:0; color:var(--color-text-secondary); }
 @media(max-width:900px) { .template-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:700px) { .template-grid { grid-template-columns:1fr; } .template-card { align-items:flex-start; } }
+@media(max-width:700px) { .template-grid { grid-template-columns:1fr; } .template-card { align-items:center; } }
 @media(max-width:520px) { .templates-head { align-items:flex-start; flex-direction:column; } .work-fields { grid-template-columns:1fr; } }
 </style>
