@@ -502,8 +502,23 @@ const selectedSymptomLabels = computed(() =>
   .heading-icon { width:2rem; height:2rem; flex-basis:2rem; }
   .system-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .cause-row { gap:.45rem; }.severity-pill { display:none; }
-  .zones-panel { min-height:15rem; }
-  .zones-panel :deep(.bike-schema-wrapper) { padding-bottom:1.35rem; }
-  .zones-panel :deep(.bike-schema) { margin-bottom:.35rem; }
+  /* Keep the complete bike diagram and every absolutely positioned marker
+     inside the panel instead of letting the lower wheel markers overlap
+     the next card. */
+  .zones-panel { min-height:19rem; }
+  .zones-panel :deep(.zones-widget) { height:auto; }
+  .zones-panel :deep(.bike-schema-wrapper) {
+    flex:0 0 auto;
+    min-height:0;
+    padding:.35rem .2rem .75rem;
+    overflow:visible;
+  }
+  .zones-panel :deep(.bike-schema) {
+    width:100%;
+    max-width:34rem;
+    aspect-ratio:400 / 280;
+    margin:0 auto;
+  }
+  .zones-panel :deep(.bike-img) { object-fit:contain; }
 }
 </style>
