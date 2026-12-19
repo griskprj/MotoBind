@@ -372,7 +372,7 @@ function formatDate(dateStr?: string | null) {
 .filter-tabs { display:flex; align-items:center; gap:.2rem; padding:.2rem; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-secondary); }
 .filter-tabs button { min-height:2rem; padding:.4rem .8rem; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--color-text-secondary); font:inherit; font-size:.82rem; cursor:pointer; white-space:nowrap; }
 .filter-tabs button.active { background:var(--color-brand); color:#fff; }
-.sort-control { display:flex; align-items:center; gap:.5rem; min-height:2.2rem; padding:0 .7rem; border:1px solid var(--color-border); border-radius:var(--radius-md); color:var(--color-text-secondary); }
+.sort-control { position:relative; display:flex; align-items:center; gap:.5rem; min-height:2.2rem; padding:0 .7rem; border:1px solid var(--color-border); border-radius:var(--radius-md); color:var(--color-text-secondary); }
 .sort-control select { max-width:9.5rem; border:0; outline:0; background:transparent; color:var(--color-text); font:inherit; font-size:.82rem; cursor:pointer; }
 .timeline { display:flex; flex-direction:column; gap:1rem; }
 .timeline-year-group { display:flex; flex-direction:column; gap:.55rem; }
