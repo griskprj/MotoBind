@@ -72,7 +72,6 @@ const lastMaintenance = computed(() => {
   return completed.length > 0 ? completed[0] : null
 })
 
-const plannedCount = computed(() => plannedMaintenances.value.length)
 const formatNumber = (val: number) => new Intl.NumberFormat('ru-RU').format(val)
 
 const nextMaintenanceText = computed(() => {
@@ -144,9 +143,6 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
               <span v-if="motorcycle.license_plate" class="plate">{{ motorcycle.license_plate }}</span>
             </p>
           </div>
-          <BaseBadge v-if="plannedCount > 0" variant="warning" size="sm">
-            {{ plannedCount }} {{ plannedCount === 1 ? 'задача' : plannedCount < 5 ? 'задачи' : 'задач' }}
-          </BaseBadge>
         </div>
 
         <div class="moto-card__stats">
@@ -348,6 +344,26 @@ const maintenanceLink = computed(() => `/garage/${props.motorcycle.id}`)
 
   .moto-card--list .moto-card__content {
     padding: var(--space-2) var(--space-3);
+  }
+
+  .moto-card--list .moto-card__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-3);
+  }
+
+  .moto-card--list .stat {
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .moto-card--list .stat-value {
+    overflow-wrap: anywhere;
+  }
+
+  .moto-card--list .moto-card__controls {
+    margin-top: auto;
   }
 }
 </style>
