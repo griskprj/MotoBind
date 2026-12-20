@@ -97,7 +97,7 @@ export default defineNuxtConfig({
       ]
     },
     strategies: 'injectManifest',
-    srcDir: 'service-worker',
+    srcDir: '../service-worker',
     filename: 'sw.js',
     injectManifest: {
       globPatterns: ['**/*.{js,css,html,png,svg,ico,webp,woff2}'],
