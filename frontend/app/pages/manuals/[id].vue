@@ -527,7 +527,7 @@ const formatDate = (iso?: string) => {
 .execution-control--next:hover { background: var(--color-brand-hover); }
 .execution-image-viewer { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: 28px; background: color-mix(in srgb, var(--color-bg) 96%, transparent); }
 .execution-image-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.execution-image-viewer__close { position: absolute; top: 20px; right: 20px; width: 56px; height: 56px; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-active); color: white; font-size: 26px; cursor: pointer; }
+.execution-image-viewer__close { position: absolute; top: 20px; right: 20px; width: 56px; height: 56px; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-active); color: var(--color-text); font-size: 26px; cursor: pointer; }
 @media (max-width: 640px) {
   .execution-screen { gap: 22px; padding: 16px 16px calc(22px + env(safe-area-inset-bottom)); }
   .execution-topbar { margin: 0 -8px; }
