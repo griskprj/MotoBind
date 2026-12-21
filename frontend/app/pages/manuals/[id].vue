@@ -91,8 +91,21 @@ watch([completedSteps, currentStepIndex], () => {
 const totalSteps = computed(() => manual.value?.steps.length || 0)
 const progressPercent = computed(() => {
   if (totalSteps.value === 0) return 0
-  return Math.round((completedSteps.value.size / totalSteps.value) * 100)
+  return Math.round(((currentStepIndex.value + 1) / totalSteps.value) * 100)
 })
+const isImageExpanded = ref(false)
+
+function previousStep() {
+  if (currentStepIndex.value > 0) currentStepIndex.value -= 1
+}
+
+function nextStep() {
+  const next = new Set(completedSteps.value)
+  next.add(currentStepIndex.value)
+  completedSteps.value = next
+  if (currentStepIndex.value < totalSteps.value - 1) currentStepIndex.value += 1
+  else finishManual()
+}
 
 const currentStep = computed(() => {
   if (!manual.value || !manual.value.steps[currentStepIndex.value]) return null
@@ -154,142 +167,79 @@ const formatDate = (iso?: string) => {
     <!-- РЕЖИМ ПРОХОЖДЕНИЯ (Выполнение)             -->
     <!-- ========================================== -->
     <template v-if="isExecuting">
-      <!-- Верхняя панель управления -->
-      <div class="execution-header">
-        <div class="eh-left">
-          <div class="eh-icon"><i class="fa-solid fa-play"></i></div>
-          <div>
-            <h1 class="eh-title">Выполнение мануала</h1>
-            <span class="eh-subtitle">Шаг {{ currentStepIndex + 1 }} из {{ totalSteps }}</span>
+      <section class="execution-screen" aria-label="Выполнение мануала">
+        <header class="execution-topbar">
+          <button class="execution-link" type="button" @click="exitExecution">
+            <i class="fa-solid fa-arrow-left"></i><span>К мануалу</span>
+          </button>
+          <button class="execution-link execution-exit" type="button" @click="exitExecution">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i><span>Выйти</span>
+          </button>
+        </header>
+
+        <div class="execution-context">
+          <div class="execution-context__title">
+            <span>{{ manual.motorcycle }}</span><span class="execution-dot">•</span><span>{{ manual.title }}</span>
           </div>
+          <div class="execution-counter">Шаг <strong>{{ currentStepIndex + 1 }}</strong> из {{ totalSteps }}</div>
         </div>
 
-        <div class="eh-progress">
-          <div class="eh-progress-bar">
-            <div class="eh-progress-fill" :style="{ width: progressPercent + '%' }"></div>
+        <div class="execution-progress" role="progressbar"
+          :aria-valuenow="currentStepIndex + 1" :aria-valuemin="1" :aria-valuemax="totalSteps">
+          <div class="execution-progress__track">
+            <div class="execution-progress__fill" :style="{ width: progressPercent + '%' }"></div>
           </div>
-          <span class="eh-progress-text">{{ progressPercent }}%</span>
+          <strong>{{ progressPercent }}%</strong>
         </div>
 
-        <div class="eh-actions">
-          <BaseButton variant="secondary" @click="exitExecution">Выйти</BaseButton>
-          <BaseButton variant="primary" @click="finishManual">
-            <i class="fa-solid fa-check"></i> Завершить
-          </BaseButton>
-        </div>
-      </div>
+        <main v-if="currentStep" class="execution-step">
+          <div class="execution-step__heading">
+            <span class="execution-step__eyebrow">ШАГ {{ currentStepIndex + 1 }}</span>
+            <h1>{{ currentStep.title }}</h1>
+          </div>
+          <div v-if="currentStep.text" class="execution-step__description markdown-body"
+            v-html="render(currentStep.text)" />
 
-      <div class="execution-layout">
-        <!-- Левая колонка: Текущий шаг -->
-        <div class="exec-main">
-          <div v-if="currentStep" class="current-step-card">
-            <div class="csc-header">
-              <span class="badge">Шаг {{ currentStepIndex + 1 }} из {{ totalSteps }}</span>
-              <h2 class="csc-title">{{ currentStep.title }}</h2>
+          <div v-if="currentStep.image" class="execution-image-wrap">
+            <button class="execution-image" type="button" :aria-label="'Увеличить изображение: ' + currentStep.title"
+              @click="isImageExpanded = true">
+              <img :src="useMediaUrl()(currentStep.image)!" :alt="currentStep.title" />
+              <span class="execution-image__expand"><i class="fa-solid fa-expand"></i></span>
+            </button>
+          </div>
+
+          <div v-if="currentStep.warning || currentStep.tip" class="execution-notes">
+            <div v-if="currentStep.warning" class="execution-note execution-note--warning">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <div><strong>Важно</strong><p>{{ currentStep.warning }}</p></div>
             </div>
-
-            <div class="csc-body">
-              <div class="csc-text">
-                <p v-if="currentStep.text" class="markdown-body" v-html="render(currentStep.text)" />
-
-                <!-- Чек-лист (если в шаге есть подпункты) -->
-                <div v-if="currentStep.tip || currentStep.warning" class="step-alerts">
-                  <div v-if="currentStep.tip" class="alert-box info">
-                    <i class="fa-solid fa-lightbulb"></i>
-                    <span>{{ currentStep.tip }}</span>
-                  </div>
-                  <div v-if="currentStep.warning" class="alert-box danger">
-                    <i class="fa-solid fa-triangle-exclamation"></i>
-                    <span>{{ currentStep.warning }}</span>
-                  </div>
-                </div>
-
-                <!-- Кнопка отметки -->
-                <div class="csc-actions">
-                  <BaseButton
-                    variant="secondary"
-                    :disabled="currentStepIndex === 0"
-                    @click="goToStep(currentStepIndex - 1)"
-                  >
-                    <i class="fa-solid fa-arrow-left"></i> Назад
-                  </BaseButton>
-
-                  <BaseButton
-                    variant="primary"
-                    @click="toggleStepCompletion(currentStepIndex)"
-                  >
-                    <i class="fa-solid fa-check"></i> Отметить как выполнено
-                  </BaseButton>
-                </div>
-              </div>
-
-              <!-- Картинка шага -->
-              <div v-if="currentStep.image" class="csc-image">
-                <img :src="useMediaUrl()(currentStep.image)!" alt="Изображение шага" />
-              </div>
+            <div v-if="currentStep.tip" class="execution-note execution-note--tip">
+              <i class="fa-regular fa-lightbulb"></i>
+              <div><strong>Совет</strong><p>{{ currentStep.tip }}</p></div>
             </div>
           </div>
-        </div>
 
-        <!-- Правая колонка: Содержание -->
-        <div class="exec-sidebar">
-          <div class="sidebar-widget">
-            <h3 class="sidebar-title">Ход выполнения</h3>
-            <div class="sidebar-progress-info">
-              <span>{{ completedSteps.size }} из {{ totalSteps }} шагов</span>
-              <span>{{ progressPercent }}%</span>
-            </div>
-            <div class="sidebar-progress-bar">
-              <div class="sidebar-progress-fill" :style="{ width: progressPercent + '%' }"></div>
-            </div>
+          <footer class="execution-controls">
+            <button class="execution-control execution-control--back" type="button"
+              :disabled="currentStepIndex === 0" @click="previousStep">
+              <i class="fa-solid fa-arrow-left"></i><span>Назад</span>
+            </button>
+            <button class="execution-control execution-control--next" type="button" @click="nextStep">
+              <span>{{ currentStepIndex === totalSteps - 1 ? 'Завершить' : 'Далее' }}</span>
+              <i :class="currentStepIndex === totalSteps - 1 ? 'fa-solid fa-check' : 'fa-solid fa-arrow-right'"></i>
+            </button>
+          </footer>
+        </main>
 
-            <div class="steps-nav-list">
-              <div
-                v-for="(step, idx) in manual.steps"
-                :key="step.id"
-                class="nav-step-item"
-                :class="{
-                  'is-active': idx === currentStepIndex,
-                  'is-completed': completedSteps.has(idx)
-                }"
-                @click="goToStep(idx)"
-              >
-                <div class="nav-step-marker">
-                  <i v-if="completedSteps.has(idx)" class="fa-solid fa-check"></i>
-                  <span v-else>{{ idx + 1 }}</span>
-                </div>
-                <span class="nav-step-text">{{ step.title }}</span>
-              </div>
-            </div>
-          </div>
+        <div v-if="isImageExpanded && currentStep?.image" class="execution-image-viewer"
+          role="dialog" aria-modal="true" aria-label="Просмотр изображения" @click.self="isImageExpanded = false">
+          <button type="button" class="execution-image-viewer__close" aria-label="Закрыть изображение"
+            @click="isImageExpanded = false"><i class="fa-solid fa-xmark"></i></button>
+          <img :src="useMediaUrl()(currentStep.image)!" :alt="currentStep.title" />
         </div>
-      </div>
-
-      <!-- Нижний блок: Все шаги (Аккордеон) -->
-      <div class="all-steps-section">
-        <h3 class="section-title"><i class="fa-solid fa-list-ul"></i> Все шаги</h3>
-        <div class="accordion-list">
-          <div
-            v-for="(step, idx) in manual.steps"
-            :key="step.id"
-            class="accordion-item"
-            :class="{ 'is-expanded': idx === currentStepIndex }"
-          >
-            <div class="accordion-header" @click="goToStep(idx)">
-              <div class="acc-num">{{ idx + 1 }}</div>
-              <span class="acc-title">{{ step.title }}</span>
-              <span v-if="idx === currentStepIndex" class="acc-badge">Текущий</span>
-              <i class="fa-solid fa-chevron-down acc-icon"></i>
-            </div>
-            <div v-if="idx === currentStepIndex" class="accordion-body">
-              <p class="markdown-body" v-html="render(step.text || '')" />
-            </div>
-          </div>
-        </div>
-      </div>
+      </section>
     </template>
 
-    <!-- ========================================== -->
     <!-- РЕЖИМ ЧТЕНИЯ (Просмотр)                    -->
     <!-- ========================================== -->
     <template v-else>
@@ -524,343 +474,82 @@ const formatDate = (iso?: string) => {
 }
 
 /* ========================================== */
-/* РЕЖИМ ПРОХОЖДЕНИЯ                          */
-/* ========================================== */
-.execution-header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  background: linear-gradient(90deg, rgba(112, 0, 255, 0.15) 0%, rgba(20, 20, 25, 1) 100%);
-  padding: var(--space-4);
-  border-radius: var(--radius-lg);
-  border: 1px solid rgba(112, 0, 255, 0.3);
-
-  @include md-up {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
+/* РЕЖИМ ВЫПОЛНЕНИЯ — полноэкранный, без отвлекающих элементов */
+.page-manual.is-executing {
+  position: fixed; inset: 0; z-index: 9999; width: 100%; max-width: none; height: 100dvh;
+  margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; background: #0d0e12; color: #f5f5f7; gap: 0;
 }
-
-.eh-left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+.execution-screen { width: min(100%, 1120px); min-height: 100%; margin: 0 auto; padding: clamp(20px, 4vw, 44px); display: flex; flex-direction: column; gap: clamp(22px, 3vw, 34px); }
+.execution-topbar, .execution-context, .execution-progress, .execution-controls { display: flex; align-items: center; justify-content: space-between; }
+.execution-topbar { min-height: 36px; }
+.execution-link { min-height: 48px; padding: 0 12px; display: inline-flex; align-items: center; gap: 12px; border: 0; border-radius: 12px; background: transparent; color: #f5f5f7; font: inherit; font-size: clamp(16px, 2vw, 20px); font-weight: 650; cursor: pointer; }
+.execution-link i { font-size: 20px; }
+.execution-link:focus-visible, .execution-control:focus-visible, .execution-image:focus-visible { outline: 3px solid #a477ff; outline-offset: 3px; }
+.execution-context { gap: 18px; color: #d6d6df; font-size: clamp(15px, 2vw, 21px); }
+.execution-context__title { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; min-width: 0; }
+.execution-context__title span:last-child { color: #f4f3f8; }
+.execution-dot { color: #8d8d9b; }
+.execution-counter { flex: 0 0 auto; color: #d4d0df; white-space: nowrap; }
+.execution-counter strong { color: #a77aff; }
+.execution-progress { gap: 24px; }
+.execution-progress__track { height: 12px; flex: 1; overflow: hidden; border-radius: 999px; background: #292832; }
+.execution-progress__fill { height: 100%; border-radius: inherit; background: #9862f5; transition: width .22s ease; }
+.execution-progress > strong { min-width: 48px; color: #f4f3f8; font-size: 18px; text-align: right; }
+.execution-step { display: flex; flex-direction: column; gap: 22px; }
+.execution-step__heading { display: flex; flex-direction: column; gap: 8px; }
+.execution-step__eyebrow { color: #a77aff; font-size: 12px; font-weight: 800; letter-spacing: .12em; }
+.execution-step h1 { margin: 0; color: #faf9fc; font-size: clamp(30px, 5vw, 56px); font-weight: 800; line-height: 1.08; letter-spacing: -.035em; }
+.execution-step__description { color: #e0dfe6; font-size: clamp(17px, 2.2vw, 25px); line-height: 1.55; }
+.execution-step__description :deep(p) { margin: 0 0 10px; }
+.execution-image-wrap { width: 100%; }
+.execution-image { position: relative; display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 20px; background: #17181e; cursor: zoom-in; }
+.execution-image img { display: block; width: 100%; max-height: min(62vh, 620px); object-fit: cover; }
+.execution-image__expand { position: absolute; right: 16px; bottom: 16px; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 14px; background: rgba(8,9,12,.82); color: white; font-size: 22px; }
+.execution-notes { display: flex; flex-direction: column; gap: 12px; }
+.execution-note { display: flex; align-items: flex-start; gap: 18px; padding: 20px 24px; border: 1px solid #41414d; border-radius: 16px; background: #1b1c23; }
+.execution-note > i { flex: 0 0 auto; margin-top: 3px; color: #a77aff; font-size: 28px; }
+.execution-note--warning > i { color: #f0bd58; }
+.execution-note strong { display: block; margin-bottom: 5px; font-size: 19px; }
+.execution-note p { margin: 0; color: #d2d1da; font-size: 18px; line-height: 1.45; }
+.execution-controls { gap: 18px; margin-top: 14px; }
+.execution-control { min-width: 0; min-height: 88px; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 22px; padding: 18px 24px; border: 1px solid #454550; border-radius: 18px; background: #202127; color: #f5f4fa; font: inherit; font-size: clamp(18px, 2.2vw, 26px); font-weight: 750; cursor: pointer; touch-action: manipulation; transition: background .15s ease, transform .15s ease; }
+.execution-control i { font-size: 24px; }
+.execution-control:active { transform: scale(.985); }
+.execution-control:disabled { opacity: .35; cursor: not-allowed; }
+.execution-control--next { border-color: transparent; background: #9862f5; color: #120d1c; }
+.execution-control--next:hover { background: #a77aff; }
+.execution-image-viewer { position: fixed; inset: 0; z-index: 10001; display: grid; place-items: center; padding: 28px; background: rgba(0,0,0,.94); }
+.execution-image-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.execution-image-viewer__close { position: absolute; top: 20px; right: 20px; width: 56px; height: 56px; border: 0; border-radius: 14px; background: #292832; color: white; font-size: 26px; cursor: pointer; }
+@media (max-width: 640px) {
+  .execution-screen { gap: 22px; padding: 16px 16px calc(22px + env(safe-area-inset-bottom)); }
+  .execution-topbar { margin: 0 -8px; }
+  .execution-link { min-height: 52px; padding: 0 8px; gap: 9px; font-size: 16px; }
+  .execution-link i { font-size: 19px; }
+  .execution-context { align-items: flex-start; flex-direction: column; gap: 8px; font-size: 15px; }
+  .execution-context__title { gap: 8px; line-height: 1.4; }
+  .execution-counter { font-size: 15px; }
+  .execution-progress { gap: 12px; }
+  .execution-progress__track { height: 10px; }
+  .execution-progress > strong { min-width: 38px; font-size: 16px; }
+  .execution-step { gap: 17px; }
+  .execution-step h1 { font-size: clamp(30px, 8vw, 42px); }
+  .execution-step__description { font-size: 18px; line-height: 1.5; }
+  .execution-image { border-radius: 14px; }
+  .execution-image img { max-height: 42vh; object-fit: cover; }
+  .execution-image__expand { right: 10px; bottom: 10px; width: 48px; height: 48px; border-radius: 12px; font-size: 19px; }
+  .execution-note { gap: 13px; padding: 16px; border-radius: 14px; }
+  .execution-note > i { font-size: 24px; }
+  .execution-note strong { font-size: 17px; }
+  .execution-note p { font-size: 16px; }
+  .execution-controls { position: sticky; bottom: 0; gap: 10px; margin: auto -16px -22px; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(13,14,18,0), #0d0e12 18%); }
+  .execution-control { min-height: 68px; gap: 10px; padding: 14px 10px; border-radius: 14px; font-size: 18px; }
+  .execution-control i { font-size: 19px; }
+  .execution-image-viewer { padding: 12px; }
+  .execution-image-viewer__close { top: 12px; right: 12px; }
 }
-.eh-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--color-brand);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-}
-.eh-title {
-  font-size: var(--text-lg);
-  font-weight: var(--fw-bold);
-}
-.eh-subtitle {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
+@media (prefers-reduced-motion: reduce) { .execution-progress__fill, .execution-control { transition: none; } }
 
-.eh-progress {
-  flex: 1;
-  max-width: 400px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.eh-progress-bar {
-  flex: 1;
-  height: 8px;
-  background: var(--color-surface-secondary);
-  border-radius: var(--radius-full);
-  overflow: hidden;
-}
-.eh-progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #7000ff, #a855f7);
-  border-radius: var(--radius-full);
-  transition: width 0.3s ease;
-}
-.eh-progress-text {
-  font-size: var(--text-sm);
-  font-weight: var(--fw-bold);
-  color: var(--color-brand);
-}
-
-.eh-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-
-/* Сетка прохождения */
-.execution-layout {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-4);
-
-  @include lg-up {
-    grid-template-columns: 1fr 320px;
-  }
-}
-
-/* Текущий шаг */
-.current-step-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
-}
-
-.csc-header {
-  margin-bottom: var(--space-4);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.badge {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: var(--fw-bold);
-  color: #a855f7;
-  background: rgba(112, 0, 255, 0.15);
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  text-transform: uppercase;
-  margin-bottom: var(--space-2);
-}
-
-.csc-title {
-  font-size: var(--text-2xl);
-  font-weight: var(--fw-bold);
-}
-
-.csc-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-
-  @include md-up {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-}
-
-.csc-text {
-  flex: 1;
-  font-size: var(--text-base);
-  line-height: 1.6;
-}
-
-.csc-image {
-  flex: 0 0 300px;
-
-  img {
-    width: 100%;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
-  }
-}
-
-.step-alerts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-}
-
-.alert-box {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-
-  &.info { background: var(--color-info-soft); color: var(--color-info-strong); }
-  &.danger { background: var(--color-danger-soft); color: var(--color-danger-strong); }
-}
-
-.csc-actions {
-  display: flex;
-  justify-content: space-between;
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border);
-}
-
-/* Сайдбар прохождения */
-.sidebar-widget {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  position: sticky;
-  top: 20px;
-}
-
-.sidebar-title {
-  font-size: var(--text-base);
-  font-weight: var(--fw-bold);
-  margin-bottom: var(--space-3);
-}
-
-.sidebar-progress-info {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-  margin-bottom: var(--space-2);
-}
-
-.sidebar-progress-bar {
-  height: 6px;
-  background: var(--color-surface-secondary);
-  border-radius: var(--radius-full);
-  overflow: hidden;
-  margin-bottom: var(--space-4);
-}
-.sidebar-progress-fill {
-  height: 100%;
-  background: var(--color-brand);
-  border-radius: var(--radius-full);
-}
-
-.steps-nav-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.nav-step-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background 0.2s;
-
-  &:hover {
-    background: var(--color-surface-secondary);
-  }
-
-  &.is-active {
-    background: rgba(112, 0, 255, 0.1);
-    .nav-step-marker { background: var(--color-brand); color: #fff; border-color: var(--color-brand); }
-    .nav-step-text { color: var(--color-brand); font-weight: var(--fw-medium); }
-  }
-
-  &.is-completed {
-    .nav-step-marker { background: var(--color-success); color: #fff; border-color: var(--color-success); }
-    .nav-step-text { color: var(--color-text-tertiary); text-decoration: line-through; }
-  }
-}
-
-.nav-step-marker {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: var(--fw-bold);
-  color: var(--color-text-secondary);
-  flex-shrink: 0;
-  transition: all 0.2s;
-}
-
-.nav-step-text {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  line-height: 1.3;
-}
-
-/* Аккордеон внизу */
-.all-steps-section {
-  margin-top: var(--space-6);
-}
-
-.accordion-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.accordion-item {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  transition: all 0.2s;
-
-  &.is-expanded {
-    border-color: rgba(112, 0, 255, 0.4);
-  }
-}
-
-.accordion-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  cursor: pointer;
-
-  &:hover {
-    background: var(--color-surface-secondary);
-  }
-}
-
-.acc-num {
-  width: 24px;
-  height: 24px;
-  background: var(--color-surface-secondary);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: var(--fw-bold);
-  color: var(--color-text-secondary);
-}
-
-.acc-title {
-  flex: 1;
-  font-size: var(--text-sm);
-  font-weight: var(--fw-medium);
-}
-
-.acc-badge {
-  font-size: 10px;
-  font-weight: var(--fw-bold);
-  color: var(--color-success);
-  background: rgba(34, 197, 94, 0.15);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-}
-
-.acc-icon {
-  color: var(--color-text-tertiary);
-  transition: transform 0.2s;
-}
-.is-expanded .acc-icon {
-  transform: rotate(180deg);
-}
-
-.accordion-body {
-  padding: var(--space-4);
-  border-top: 1px solid var(--color-border-light);
-  background: var(--color-surface-secondary);
-}
-
-/* ========================================== */
 /* РЕЖИМ ЧТЕНИЯ                               */
 /* ========================================== */
 .manual-header {
