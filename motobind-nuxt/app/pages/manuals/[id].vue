@@ -331,6 +331,10 @@ const formatDate = (iso?: string) => {
 
           <h1 class="manual-title">{{ manual.title }}</h1>
           <div v-if="manual.description" class="manual-desc markdown-body" v-html="render(manual.description)" />
+          <BaseButton class="manual-start-btn" size="lg" @click="startExecution">
+            <template #icon><i class="fa-solid fa-play" aria-hidden="true" /></template>
+            Начать выполнение
+          </BaseButton>
         </div>
       </header>
 
@@ -1269,6 +1273,11 @@ const formatDate = (iso?: string) => {
 .hero-meta-item { display: inline-flex; align-items: center; gap: 7px; color: var(--color-text-secondary); font-size: var(--text-sm); }
 .manual-title { max-width: 780px; margin: 0; color: var(--color-text); font-size: clamp(28px, 4vw, 42px); font-weight: var(--fw-bold); line-height: 1.12; letter-spacing: -.025em; }
 .manual-desc { max-width: 700px; margin-top: var(--space-4); color: var(--color-text-secondary); font-size: var(--text-base); line-height: var(--leading-relaxed); }
+.manual-start-btn { margin-top: var(--space-5); }
+@media (max-width: 640px) {
+  .manual-hero__content { width: 100%; }
+  .manual-start-btn { width: 100%; }
+}
 .hero-hint { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text-tertiary); font-size: var(--text-sm); }
 .read-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: var(--space-5); }
 .read-main { display: flex; min-width: 0; flex-direction: column; gap: var(--space-6); }
