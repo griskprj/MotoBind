@@ -58,8 +58,3 @@ op.execute(sa.text(
     "FROM motorcycles WHERE motorcycles.owner_id = users.id)"
 ))
 ```
-
-В проекте `backend/migrations/` не хранится в Git: сгенерируйте ревизию отдельно
-в локальной копии и на сервере, проверьте её, затем выполните `flask db upgrade`
-в соответствующем окружении. Не копируйте ревизию между окружениями, если их
-истории Alembic отличаются.
