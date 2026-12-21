@@ -71,15 +71,12 @@ onMounted(() => {
       const parsed = JSON.parse(saved)
       completedSteps.value = new Set(parsed.completed || [])
       currentStepIndex.value = parsed.current || 0
-      // Если прогресс есть, но не все шаги пройдены, можно предложить продолжить
       if (completedSteps.value.size > 0 && completedSteps.value.size < manual.value.steps.length) {
-        // Опционально: показать уведомление "Продолжить?"
       }
     } catch (e) {}
   }
 })
 
-// Сохранение прогресса
 watch([completedSteps, currentStepIndex], () => {
   if (!manual.value) return
   localStorage.setItem(`manual_progress_${manual.value.id}`, JSON.stringify({
@@ -88,7 +85,6 @@ watch([completedSteps, currentStepIndex], () => {
   }))
 }, { deep: true })
 
-// Вычисления прогресса
 const totalSteps = computed(() => manual.value?.steps.length || 0)
 const progressPercent = computed(() => {
   if (totalSteps.value === 0) return 0
@@ -125,7 +121,6 @@ function toggleStepCompletion(index: number) {
     newSet.delete(index)
   } else {
     newSet.add(index)
-    // Автоматически переключаем на следующий шаг, если текущий выполнен
     if (index === currentStepIndex.value && index < totalSteps.value - 1) {
       currentStepIndex.value = index + 1
     }
@@ -154,7 +149,6 @@ function exitExecution() {
   isExecuting.value = false
 }
 
-// Форматирование
 const formatDate = (iso?: string) => {
   if (!iso) return ''
   return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -288,10 +282,6 @@ const formatDate = (iso?: string) => {
       </div>
       <h1 class="manual-title">{{ manual.title }}</h1>
       <div v-if="manual.description" class="manual-desc markdown-body" v-html="render(manual.description)" />
-      <BaseButton class="manual-start-btn" size="lg" @click="startExecution">
-        <template #icon><i class="fa-solid fa-play" aria-hidden="true" /></template>
-        Начать выполнение
-      </BaseButton>
     </header>
 
     <section v-if="manual.instruments || manual.parts" id="equipment" class="content-section">
