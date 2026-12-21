@@ -97,7 +97,9 @@ export default defineNuxtConfig({
       ]
     },
     strategies: 'injectManifest',
-    srcDir: 'service-worker',
+    // Nuxt 4 resolves the PWA source directory relative to app/.
+    // The worker lives at frontend/service-worker/sw.js, one level above app/.
+    srcDir: '../service-worker',
     filename: 'sw.js',
     injectManifest: {
       globPatterns: ['**/*.{js,css,html,png,svg,ico,webp,woff2}'],
