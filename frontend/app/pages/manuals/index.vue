@@ -144,23 +144,6 @@ onMounted(loadManuals)
       </BaseButton>
     </header>
 
-    <section class="bike-panel" aria-labelledby="bike-panel-title">
-      <div class="bike-panel__copy">
-        <BaseBadge variant="brand" size="sm">ПЕРСОНАЛЬНЫЙ ПОДБОР</BaseBadge>
-        <h2 id="bike-panel-title">Мануалы для твоего мотоцикла</h2>
-        <p>Найди руководства, подходящие именно для твоей модели.</p>
-        <BaseButton to="/garage" variant="secondary" size="sm">
-          <template #icon><i class="fa-solid fa-motorcycle" aria-hidden="true" /></template>
-          Открыть гараж
-          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" />
-        </BaseButton>
-      </div>
-      <div class="bike-panel__art" aria-hidden="true">
-        <i class="fa-solid fa-motorcycle" />
-      </div>
-      <div class="bike-panel__glow" aria-hidden="true" />
-    </section>
-
     <nav class="category-tabs" aria-label="Категории мануалов">
       <button
         v-for="tab in tabs"
@@ -178,15 +161,6 @@ onMounted(loadManuals)
 
     <section class="catalog-section" aria-labelledby="catalog-title">
       <div class="catalog-heading">
-        <div>
-          <div class="section-title">
-            <span class="section-title__icon"><i class="fa-solid fa-layer-group" aria-hidden="true" /></span>
-            <h2 id="catalog-title">Все руководства</h2>
-          </div>
-          <p class="section-description">
-            Практические инструкции, которые помогут разобраться и выполнить работу самостоятельно.
-          </p>
-        </div>
         <BaseButton
           v-if="activeFiltersCount"
           variant="ghost"
@@ -268,24 +242,6 @@ onMounted(loadManuals)
           @keydown.enter="openManual(manual)"
           @keydown.space.prevent="openManual(manual)"
         >
-          <div class="manual-card__cover">
-            <img
-              v-if="manual.image_url"
-              :src="manual.image_url"
-              :alt="manual.title"
-              class="manual-card__image"
-              loading="lazy"
-            />
-            <div v-else class="manual-card__placeholder">
-              <i class="fa-solid fa-motorcycle" aria-hidden="true" />
-              <span>Изображение не добавлено</span>
-            </div>
-            <div class="manual-card__badges">
-              <BaseBadge variant="brand" size="sm">{{ manual.category }}</BaseBadge>
-              <BaseBadge variant="success" size="sm" dot>Проверен</BaseBadge>
-            </div>
-          </div>
-
           <div class="manual-card__body">
             <h3 class="manual-card__title">{{ manual.title }}</h3>
             <p class="manual-card__description">
@@ -377,69 +333,6 @@ onMounted(loadManuals)
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
   line-height: var(--leading-relaxed);
-}
-
-/* Персональный блок */
-.bike-panel {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 174px;
-  padding: var(--space-5) var(--space-6);
-  overflow: hidden;
-  isolation: isolate;
-  border: 1px solid color-mix(in srgb, var(--color-brand) 30%, var(--color-border));
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-}
-
-.bike-panel__copy {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  max-width: 560px;
-}
-
-.bike-panel__copy h2 {
-  margin: var(--space-1) 0 0;
-  color: var(--color-text);
-  font-size: var(--text-xl);
-  font-weight: var(--fw-bold);
-}
-
-.bike-panel__copy p {
-  margin: 0 0 var(--space-2);
-  color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-  line-height: var(--leading-base);
-}
-
-.bike-panel__art {
-  position: absolute;
-  z-index: 1;
-  top: 50%;
-  right: 9%;
-  transform: translateY(-50%) rotate(-12deg);
-  color: color-mix(in srgb, var(--color-brand) 22%, transparent);
-  font-size: clamp(88px, 11vw, 144px);
-  pointer-events: none;
-}
-
-.bike-panel__glow {
-  position: absolute;
-  z-index: 0;
-  top: -90px;
-  right: 4%;
-  width: 360px;
-  height: 320px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--color-brand) 12%, transparent);
-  filter: blur(65px);
-  pointer-events: none;
 }
 
 /* Категории */
