@@ -6,6 +6,7 @@ const route = useRoute()
 const api = useApi()
 const auth = useAuthStore()
 const toast = useToast()
+const { resolvedTheme, toggleTheme } = useTheme()
 
 const { data: manual, pending, error } = await useAsyncData(
   `manual-${route.params.id}`,
@@ -171,6 +172,12 @@ const formatDate = (iso?: string) => {
         <header class="execution-topbar">
           <button class="execution-link" type="button" @click="exitExecution">
             <i class="fa-solid fa-arrow-left"></i><span>К мануалу</span>
+          </button>
+          <button class="execution-link execution-theme" type="button"
+            :aria-label="resolvedTheme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'"
+            :title="resolvedTheme === 'dark' ? 'Светлая тема' : 'Тёмная тема'"
+            @click="toggleTheme">
+            <i :class="resolvedTheme === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon'"></i>
           </button>
           <button class="execution-link execution-exit" type="button" @click="exitExecution">
             <i class="fa-solid fa-arrow-right-from-bracket"></i><span>Выйти</span>
@@ -548,6 +555,45 @@ const formatDate = (iso?: string) => {
   .execution-image-viewer { padding: 12px; }
   .execution-image-viewer__close { top: 12px; right: 12px; }
 }
+
+/* Светлая тема режима выполнения наследует выбор темы приложения */
+:global(html[data-theme='light']) .page-manual.is-executing {
+  background: #f6f6f8;
+  color: #191a1f;
+}
+:global(html[data-theme='light']) .page-manual.is-executing .execution-link { color: #252630; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-context { color: #626875; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-context__title span:last-child { color: #191a1f; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-dot { color: #858b97; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-counter { color: #626875; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-progress__track { background: #e4e3eb; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-progress > strong { color: #191a1f; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-step h1 { color: #191a1f; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-step__description { color: #424651; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-image { background: #e8e9ee; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-note {
+  border-color: #e0e1e7;
+  background: #fff;
+}
+:global(html[data-theme='light']) .page-manual.is-executing .execution-note strong { color: #191a1f; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-note p { color: #626875; }
+:global(html[data-theme='light']) .page-manual.is-executing .execution-control--back {
+  border-color: #d7d9e0;
+  background: #fff;
+  color: #252630;
+}
+:global(html[data-theme='light']) .page-manual.is-executing .execution-control--next {
+  border-color: transparent;
+  background: #9862f5;
+  color: #120d1c;
+}
+:global(html[data-theme='light']) .page-manual.is-executing .execution-control--next:hover { background: #a77aff; }
+@media (max-width: 640px) {
+  :global(html[data-theme='light']) .page-manual.is-executing .execution-controls {
+    background: linear-gradient(180deg, rgba(246,246,248,0), #f6f6f8 18%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) { .execution-progress__fill, .execution-control { transition: none; } }
 
 /* РЕЖИМ ЧТЕНИЯ                               */
