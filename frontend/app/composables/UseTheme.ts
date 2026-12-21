@@ -9,7 +9,8 @@ export function useTheme() {
     maxAge: 60 * 60 * 24 * 365,
   })
 
-  const resolvedTheme = ref<'light' | 'dark'>('light')
+  // Shared across app.vue and page-level consumers so useHead never restores a stale theme.
+  const resolvedTheme = useState<'light' | 'dark'>('motobind-resolved-theme', () => 'light')
 
   function applyTheme(theme: Theme) {
     if (import.meta.server) return
