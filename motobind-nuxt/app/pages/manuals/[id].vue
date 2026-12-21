@@ -309,82 +309,37 @@ const formatDate = (iso?: string) => {
         </BaseButton>
       </div>
 
-      <header class="manual-hero">
-        <div class="manual-hero__content">
-          <div class="manual-meta">
-            <BaseBadge variant="brand" size="sm">{{ manual.category }}</BaseBadge>
-            <BaseBadge
-              v-if="manual.difficult"
-              :variant="manual.difficult === 'easy' ? 'success' : manual.difficult === 'medium' ? 'warning' : 'danger'"
-              size="sm"
-            >
-              <i class="fa-solid fa-signal" aria-hidden="true" />
-              {{ manual.difficult === 'easy' ? 'Лёгкая' : manual.difficult === 'medium' ? 'Средняя' : 'Высокая' }} сложность
-            </BaseBadge>
-            <span v-if="manual.time_estimate" class="hero-meta-item">
-              <i class="fa-regular fa-clock" aria-hidden="true" /> {{ manual.time_estimate }}
-            </span>
-            <span v-if="manual.motorcycle" class="hero-meta-item">
-              <i class="fa-solid fa-motorcycle" aria-hidden="true" /> {{ manual.motorcycle }}
-            </span>
-          </div>
-
-          <h1 class="manual-title">{{ manual.title }}</h1>
-          <div v-if="manual.description" class="manual-desc markdown-body" v-html="render(manual.description)" />
-          <BaseButton class="manual-start-btn" size="lg" @click="startExecution">
-            <template #icon><i class="fa-solid fa-play" aria-hidden="true" /></template>
-            Начать выполнение
-          </BaseButton>
-        </div>
-      </header>
-
       <div class="read-layout">
         <main class="read-main">
-          <section
-            v-if="manual.safety_tip || manual.warnings || manual.conditions"
-            id="preparation"
-            class="content-section"
-          >
-            <div class="section-heading">
-              <span class="section-heading__icon section-heading__icon--warning">
-                <i class="fa-solid fa-shield-halved" aria-hidden="true" />
+          <header class="manual-hero">
+            <div class="manual-meta">
+              <BaseBadge variant="brand" size="sm">{{ manual.category }}</BaseBadge>
+              <BaseBadge
+                v-if="manual.difficult"
+                :variant="manual.difficult === 'easy' ? 'success' : manual.difficult === 'medium' ? 'warning' : 'danger'"
+                size="sm"
+              >
+                <i class="fa-solid fa-signal" aria-hidden="true" />
+                {{ manual.difficult === 'easy' ? 'Лёгкая сложность' : manual.difficult === 'medium' ? 'Средняя сложность' : 'Высокая сложность' }}
+              </BaseBadge>
+              <span v-if="manual.time_estimate" class="hero-meta-item">
+                <i class="fa-regular fa-clock" aria-hidden="true" /> {{ manual.time_estimate }}
               </span>
-              <div>
-                <h2 class="section-title">Безопасность и подготовка</h2>
-                <p class="section-caption">Перед началом работы проверь условия и предупреждения</p>
-              </div>
+              <span v-if="manual.motorcycle" class="hero-meta-item">
+                <i class="fa-solid fa-motorcycle" aria-hidden="true" /> {{ manual.motorcycle }}
+              </span>
             </div>
-
-            <div class="safety-list">
-              <div v-if="manual.safety_tip" class="safety-item safety-item--info">
-                <i class="fa-solid fa-lightbulb" aria-hidden="true" />
-                <div>
-                  <span class="safety-label">Совет по безопасности</span>
-                  <p>{{ manual.safety_tip }}</p>
-                </div>
-              </div>
-              <div v-if="manual.warnings" class="safety-item safety-item--danger">
-                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true" />
-                <div>
-                  <span class="safety-label">Важные предупреждения</span>
-                  <p>{{ manual.warnings }}</p>
-                </div>
-              </div>
-              <div v-if="manual.conditions" class="safety-item safety-item--success">
-                <i class="fa-solid fa-circle-check" aria-hidden="true" />
-                <div>
-                  <span class="safety-label">Условия выполнения</span>
-                  <p>{{ manual.conditions }}</p>
-                </div>
-              </div>
-            </div>
-          </section>
+            <h1 class="manual-title">{{ manual.title }}</h1>
+            <div v-if="manual.description" class="manual-desc markdown-body" v-html="render(manual.description)" />
+            <BaseButton class="manual-start-btn" size="lg" @click="startExecution">
+              <template #icon><i class="fa-solid fa-play" aria-hidden="true" /></template>
+              Начать выполнение
+            </BaseButton>
+          </header>
 
           <section v-if="manual.instruments || manual.parts" id="equipment" class="content-section">
             <div class="section-heading">
-              <span class="section-heading__icon">
-                <i class="fa-solid fa-toolbox" aria-hidden="true" />
-              </span>
+              <span class="section-heading__icon"><i class="fa-solid fa-toolbox" aria-hidden="true" /></span>
               <div>
                 <h2 class="section-title">Что понадобится</h2>
                 <p class="section-caption">Подготовь инструменты и необходимые материалы заранее</p>
@@ -392,27 +347,47 @@ const formatDate = (iso?: string) => {
             </div>
             <div class="tools-grid">
               <article v-if="manual.instruments" class="resource-card">
-                <div class="resource-card__title">
-                  <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true" />
-                  Инструменты
-                </div>
+                <div class="resource-card__title"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true" />Инструменты</div>
                 <p>{{ manual.instruments }}</p>
               </article>
               <article v-if="manual.parts" class="resource-card">
-                <div class="resource-card__title">
-                  <i class="fa-solid fa-box-open" aria-hidden="true" />
-                  Материалы и запчасти
-                </div>
+                <div class="resource-card__title"><i class="fa-solid fa-cube" aria-hidden="true" />Материалы и запчасти</div>
                 <p>{{ manual.parts }}</p>
               </article>
             </div>
           </section>
 
+          <section
+            v-if="manual.safety_tip || manual.warnings || manual.conditions"
+            id="preparation"
+            class="content-section"
+          >
+            <div class="section-heading">
+              <span class="section-heading__icon section-heading__icon--warning"><i class="fa-solid fa-circle-info" aria-hidden="true" /></span>
+              <div>
+                <h2 class="section-title">Перед началом</h2>
+                <p class="section-caption">Проверь условия и важные предупреждения перед работой</p>
+              </div>
+            </div>
+            <div class="safety-list">
+              <div v-if="manual.warnings" class="safety-item safety-item--danger">
+                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true" />
+                <div><span class="safety-label">Важно</span><p>{{ manual.warnings }}</p></div>
+              </div>
+              <div v-if="manual.safety_tip" class="safety-item safety-item--info">
+                <i class="fa-solid fa-lightbulb" aria-hidden="true" />
+                <div><span class="safety-label">Совет по безопасности</span><p>{{ manual.safety_tip }}</p></div>
+              </div>
+              <div v-if="manual.conditions" class="safety-item safety-item--success">
+                <i class="fa-solid fa-circle-check" aria-hidden="true" />
+                <div><span class="safety-label">Условия выполнения</span><p>{{ manual.conditions }}</p></div>
+              </div>
+            </div>
+          </section>
+
           <section v-if="manual.interval || manual.tip" class="content-section">
             <div class="section-heading">
-              <span class="section-heading__icon">
-                <i class="fa-solid fa-circle-info" aria-hidden="true" />
-              </span>
+              <span class="section-heading__icon"><i class="fa-solid fa-circle-info" aria-hidden="true" /></span>
               <div>
                 <h2 class="section-title">Дополнительная информация</h2>
                 <p class="section-caption">Полезные сведения перед выполнением процедуры</p>
@@ -420,12 +395,10 @@ const formatDate = (iso?: string) => {
             </div>
             <div class="details-grid">
               <div v-if="manual.interval" class="detail-tile">
-                <span class="detail-tile__label">Периодичность</span>
-                <strong>{{ manual.interval }}</strong>
+                <span class="detail-tile__label">Периодичность</span><strong>{{ manual.interval }}</strong>
               </div>
               <div v-if="manual.tip" class="detail-tile detail-tile--tip">
-                <i class="fa-solid fa-lightbulb" aria-hidden="true" />
-                <p>{{ manual.tip }}</p>
+                <i class="fa-solid fa-lightbulb" aria-hidden="true" /><p>{{ manual.tip }}</p>
               </div>
             </div>
           </section>
@@ -433,22 +406,18 @@ const formatDate = (iso?: string) => {
           <section id="steps" class="content-section">
             <div class="section-heading section-heading--between">
               <div class="section-heading__main">
-                <span class="section-heading__icon">
-                  <i class="fa-solid fa-list-ol" aria-hidden="true" />
-                </span>
+                <span class="section-heading__icon"><i class="fa-solid fa-list-ol" aria-hidden="true" /></span>
                 <div>
-                  <h2 class="section-title">Пошаговое выполнение</h2>
-                  <p class="section-caption">Следуй этапам последовательно и не пропускай предупреждения</p>
+                  <h2 class="section-title">Пошаговая инструкция</h2>
+                  <p class="section-caption">Выполняй действия последовательно и не пропускай предупреждения</p>
                 </div>
               </div>
-              <BaseBadge variant="neutral">{{ manual.steps.length }} шагов</BaseBadge>
+              <BaseBadge variant="neutral">{{ manual.steps.length }} этапов</BaseBadge>
             </div>
-
             <div class="steps-list">
               <article v-for="step in manual.steps" :key="step.id" class="step-card">
                 <div class="step-card__rail">
-                  <span class="step-number">{{ step.order }}</span>
-                  <span class="step-rail-line" />
+                  <span class="step-number">{{ step.order }}</span><span class="step-rail-line" />
                 </div>
                 <div class="step-content">
                   <h3 class="step-title">{{ step.title }}</h3>
@@ -464,14 +433,8 @@ const formatDate = (iso?: string) => {
                     <i class="fa-solid fa-check-circle" aria-hidden="true" />
                     <div><strong>Результат этапа</strong><p>{{ step.result }}</p></div>
                   </div>
-                  <div v-if="step.tip" class="step-alert tip">
-                    <i class="fa-solid fa-lightbulb" aria-hidden="true" />
-                    <span>{{ step.tip }}</span>
-                  </div>
-                  <div v-if="step.warning" class="step-alert warning">
-                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true" />
-                    <span>{{ step.warning }}</span>
-                  </div>
+                  <div v-if="step.tip" class="step-alert tip"><i class="fa-solid fa-lightbulb" aria-hidden="true" /><span>{{ step.tip }}</span></div>
+                  <div v-if="step.warning" class="step-alert warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" /><span>{{ step.warning }}</span></div>
                 </div>
               </article>
             </div>
@@ -479,44 +442,28 @@ const formatDate = (iso?: string) => {
 
           <section v-if="manual.specs && Object.keys(manual.specs).length" id="specs" class="content-section">
             <div class="section-heading">
-              <span class="section-heading__icon">
-                <i class="fa-solid fa-gauge-high" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 class="section-title">Технические параметры</h2>
-                <p class="section-caption">Значения и спецификации, указанные в руководстве</p>
-              </div>
+              <span class="section-heading__icon"><i class="fa-solid fa-gauge-high" aria-hidden="true" /></span>
+              <div><h2 class="section-title">Технические параметры</h2><p class="section-caption">Значения и спецификации, указанные в руководстве</p></div>
             </div>
             <div class="specs-table">
               <div v-for="([key, value], index) in Object.entries(manual.specs)" :key="key" class="spec-row">
-                <span>{{ key }}</span>
-                <strong>{{ typeof value === 'object' ? JSON.stringify(value) : value }}</strong>
+                <span>{{ key }}</span><strong>{{ typeof value === 'object' ? JSON.stringify(value) : value }}</strong>
               </div>
             </div>
           </section>
 
           <section v-if="manual.aftercare" id="aftercare" class="content-section">
             <div class="section-heading">
-              <span class="section-heading__icon section-heading__icon--success">
-                <i class="fa-solid fa-flag-checkered" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 class="section-title">После завершения</h2>
-                <p class="section-caption">Что проверить и сделать после выполнения работ</p>
-              </div>
+              <span class="section-heading__icon section-heading__icon--success"><i class="fa-solid fa-flag-checkered" aria-hidden="true" /></span>
+              <div><h2 class="section-title">После завершения</h2><p class="section-caption">Что проверить и сделать после выполнения работ</p></div>
             </div>
             <div class="aftercare-card markdown-body" v-html="render(manual.aftercare)" />
           </section>
 
           <section v-if="manual.docs_links?.length" id="sources" class="content-section">
             <div class="section-heading">
-              <span class="section-heading__icon">
-                <i class="fa-solid fa-book-bookmark" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 class="section-title">Источники и документация</h2>
-                <p class="section-caption">Материалы, использованные при подготовке мануала</p>
-              </div>
+              <span class="section-heading__icon"><i class="fa-solid fa-book-bookmark" aria-hidden="true" /></span>
+              <div><h2 class="section-title">Источники и документация</h2><p class="section-caption">Материалы, использованные при подготовке мануала</p></div>
             </div>
             <ul class="source-list">
               <li v-for="(url, index) in manual.docs_links" :key="url">
@@ -529,45 +476,23 @@ const formatDate = (iso?: string) => {
 
         <aside class="read-sidebar">
           <div class="sidebar-card sidebar-card--sticky">
-            <h3 class="sidebar-title">О мануале</h3>
+            <h3 class="sidebar-title"><i class="fa-regular fa-circle-question" aria-hidden="true" />О мануале</h3>
             <div class="info-list">
-              <div class="info-row">
-                <span class="info-label"><i class="fa-solid fa-motorcycle" aria-hidden="true" /> Мотоцикл</span>
-                <span class="info-val">{{ manual.motorcycle || 'Не указан' }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label"><i class="fa-solid fa-signal" aria-hidden="true" /> Сложность</span>
-                <span class="info-val">{{ manual.difficult === 'easy' ? 'Лёгкая' : manual.difficult === 'medium' ? 'Средняя' : manual.difficult === 'hard' ? 'Высокая' : '—' }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label"><i class="fa-regular fa-clock" aria-hidden="true" /> Время</span>
-                <span class="info-val">{{ manual.time_estimate || '—' }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label"><i class="fa-solid fa-list-ol" aria-hidden="true" /> Этапы</span>
-                <span class="info-val">{{ manual.steps.length }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label"><i class="fa-regular fa-calendar" aria-hidden="true" /> Добавлен</span>
-                <span class="info-val">{{ formatDate(manual.created_at) || '—' }}</span>
-              </div>
+              <div class="info-row"><span class="info-label"><i class="fa-solid fa-motorcycle" aria-hidden="true" />Мотоцикл</span><span class="info-val">{{ manual.motorcycle || 'Не указан' }}</span></div>
+              <div class="info-row"><span class="info-label"><i class="fa-solid fa-signal" aria-hidden="true" />Сложность</span><span class="info-val"><BaseBadge v-if="manual.difficult" :variant="manual.difficult === 'easy' ? 'success' : manual.difficult === 'medium' ? 'warning' : 'danger'" size="sm">{{ manual.difficult === 'easy' ? 'Лёгкая' : manual.difficult === 'medium' ? 'Средняя' : 'Высокая' }}</BaseBadge><template v-else>—</template></span></div>
+              <div class="info-row"><span class="info-label"><i class="fa-regular fa-clock" aria-hidden="true" />Время</span><span class="info-val">{{ manual.time_estimate || '—' }}</span></div>
+              <div class="info-row"><span class="info-label"><i class="fa-solid fa-list-ol" aria-hidden="true" />Этапы</span><span class="info-val">{{ manual.steps.length }}</span></div>
+              <div class="info-row"><span class="info-label"><i class="fa-regular fa-calendar" aria-hidden="true" />Добавлен</span><span class="info-val">{{ formatDate(manual.created_at) || '—' }}</span></div>
             </div>
             <div class="sidebar-divider" />
-            <h3 class="sidebar-title">В этом руководстве</h3>
+            <h3 class="sidebar-title"><i class="fa-solid fa-list-ul" aria-hidden="true" />Содержание</h3>
             <nav class="toc-list" aria-label="Содержание мануала">
-              <a v-if="manual.safety_tip || manual.warnings || manual.conditions" href="#preparation">
-                <span>01</span> Безопасность и подготовка
-              </a>
-              <a v-if="manual.instruments || manual.parts" href="#equipment">
-                <span>02</span> Инструменты и материалы
-              </a>
-              <a href="#steps"><span>03</span> Пошаговое выполнение</a>
-              <a v-if="manual.specs && Object.keys(manual.specs).length" href="#specs">
-                <span>04</span> Технические параметры
-              </a>
-              <a v-if="manual.aftercare" href="#aftercare"><span>05</span> После завершения</a>
-              <a v-if="manual.docs_links?.length" href="#sources"><span>06</span> Источники
-              </a>
+              <a v-if="manual.instruments || manual.parts" href="#equipment"><i class="fa-solid fa-list" aria-hidden="true" />Что понадобится</a>
+              <a v-if="manual.safety_tip || manual.warnings || manual.conditions" href="#preparation"><i class="fa-solid fa-list" aria-hidden="true" />Перед началом</a>
+              <a href="#steps"><i class="fa-solid fa-list" aria-hidden="true" />Пошаговая инструкция</a>
+              <a v-if="manual.specs && Object.keys(manual.specs).length" href="#specs"><i class="fa-solid fa-list" aria-hidden="true" />Технические параметры</a>
+              <a v-if="manual.aftercare" href="#aftercare"><i class="fa-solid fa-list" aria-hidden="true" />После завершения</a>
+              <a v-if="manual.docs_links?.length" href="#sources"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" />Источники и документация</a>
             </nav>
             <BaseButton block size="lg" @click="startExecution">
               <template #icon><i class="fa-solid fa-play" aria-hidden="true" /></template>
@@ -1382,4 +1307,108 @@ const formatDate = (iso?: string) => {
   .spec-row strong { text-align: left; }
 }
 
+
+/* Editorial manual reading layout */
+.manual-topline { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }
+.read-layout { display:grid; grid-template-columns:minmax(0, 1fr) 276px; align-items:start; gap:var(--space-6); }
+.read-main { display:flex; min-width:0; flex-direction:column; gap:var(--space-5); }
+.manual-hero { display:flex; flex-direction:column; align-items:flex-start; min-height:0; padding:var(--space-2) var(--space-1) var(--space-1); border:0; border-radius:0; background:transparent; overflow:visible; }
+.manual-meta { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); margin:0 0 var(--space-4); }
+.hero-meta-item { display:inline-flex; align-items:center; gap:7px; color:var(--color-text-secondary); font-size:var(--text-sm); }
+.manual-title { max-width:900px; margin:0; color:var(--color-text); font-size:clamp(28px,3.2vw,40px); font-weight:var(--fw-bold); line-height:1.12; letter-spacing:-.025em; }
+.manual-desc { max-width:760px; margin-top:var(--space-3); color:var(--color-text-secondary); font-size:var(--text-sm); line-height:var(--leading-relaxed); }
+.manual-start-btn { margin-top:var(--space-4); }
+.read-sidebar { min-width:0; }
+.sidebar-card { padding:var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface); }
+.sidebar-card--sticky { position:sticky; top:24px; }
+.sidebar-title { display:flex; align-items:center; gap:var(--space-2); margin:0 0 var(--space-3); color:var(--color-text); font-size:var(--text-base); font-weight:var(--fw-bold); }
+.sidebar-title i { color:var(--color-text-secondary); }
+.info-list { display:flex; flex-direction:column; gap:0; }
+.info-row { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); padding:var(--space-2) 0; border-bottom:1px solid var(--color-border-light); font-size:var(--text-xs); }
+.info-row:last-child { border-bottom:0; }
+.info-label { display:inline-flex; align-items:center; gap:var(--space-2); color:var(--color-text-secondary); }
+.info-label i { width:15px; color:var(--color-text-tertiary); text-align:center; }
+.info-val { max-width:58%; color:var(--color-text); font-weight:var(--fw-semibold); text-align:right; overflow-wrap:anywhere; }
+.sidebar-divider { height:1px; margin:var(--space-4) 0; background:var(--color-border); }
+.toc-list { display:flex; flex-direction:column; gap:3px; margin:0 0 var(--space-4); }
+.toc-list a { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2); border-radius:var(--radius-sm); color:var(--color-text-secondary); font-size:var(--text-xs); line-height:1.4; text-decoration:none; transition:background var(--transition-fast),color var(--transition-fast); }
+.toc-list a i { width:14px; color:var(--color-text-tertiary); }
+.toc-list a:hover { background:var(--color-brand-soft); color:var(--color-brand); }
+.content-section { min-width:0; scroll-margin-top:24px; }
+.section-heading { display:flex; align-items:center; gap:var(--space-3); margin-bottom:var(--space-3); }
+.section-heading--between { justify-content:space-between; }
+.section-heading__main { display:flex; align-items:center; gap:var(--space-3); min-width:0; }
+.section-heading__icon { display:grid; flex:0 0 32px; width:32px; height:32px; place-items:center; border-radius:var(--radius-sm); background:var(--color-brand-soft); color:var(--color-brand); }
+.section-heading__icon--warning { background:var(--color-warning-soft); color:var(--color-warning-strong); }
+.section-heading__icon--success { background:var(--color-success-soft); color:var(--color-success-strong); }
+.section-title { margin:0; color:var(--color-text); font-size:var(--text-lg); font-weight:var(--fw-bold); }
+.section-caption { margin:3px 0 0; color:var(--color-text-tertiary); font-size:var(--text-xs); line-height:var(--leading-base); }
+.tools-grid,.details-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
+.resource-card,.detail-tile { min-width:0; padding:var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); }
+.resource-card__title { display:flex; align-items:center; gap:var(--space-2); margin-bottom:var(--space-2); color:var(--color-text); font-size:var(--text-sm); font-weight:var(--fw-semibold); }
+.resource-card__title i { color:var(--color-brand); }
+.resource-card p,.safety-item p { margin:0; color:var(--color-text-secondary); font-size:var(--text-xs); line-height:var(--leading-relaxed); }
+.safety-list { display:flex; flex-direction:column; gap:var(--space-2); }
+.safety-item { display:flex; align-items:flex-start; gap:var(--space-3); padding:var(--space-3) var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); }
+.safety-item>i { margin-top:2px; }
+.safety-item--danger { background:var(--color-warning-soft); border-color:color-mix(in srgb,var(--color-warning-strong) 18%,var(--color-border)); }
+.safety-item--danger>i { color:var(--color-warning-strong); }
+.safety-item--info>i { color:var(--color-info); }
+.safety-item--success>i { color:var(--color-success); }
+.safety-label { display:block; margin-bottom:4px; color:var(--color-text); font-size:var(--text-xs); font-weight:var(--fw-semibold); }
+.details-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.detail-tile { display:flex; flex-direction:column; gap:var(--space-2); }
+.detail-tile__label { color:var(--color-text-tertiary); font-size:var(--text-xs); }
+.detail-tile strong { color:var(--color-text); font-size:var(--text-sm); }
+.detail-tile--tip { flex-direction:row; align-items:flex-start; grid-column:1/-1; background:var(--color-info-soft); border-color:transparent; }
+.detail-tile--tip i { color:var(--color-info-strong); margin-top:3px; }
+.detail-tile--tip p { margin:0; color:var(--color-info-strong); font-size:var(--text-sm); line-height:var(--leading-relaxed); }
+.steps-list { display:flex; flex-direction:column; gap:var(--space-2); }
+.step-card { display:flex; gap:var(--space-3); padding:var(--space-3) var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); }
+.step-card__rail { display:flex; flex:0 0 32px; flex-direction:column; align-items:center; }
+.step-number { display:grid; width:30px; height:30px; place-items:center; border:0; border-radius:50%; background:var(--color-brand-soft); color:var(--color-brand); font-size:var(--text-sm); font-weight:var(--fw-bold); }
+.step-rail-line { width:1px; flex:1; min-height:16px; margin-top:7px; background:var(--color-border); }
+.step-card:last-child .step-rail-line { display:none; }
+.step-content { display:flex; min-width:0; flex:1; flex-direction:column; gap:var(--space-2); padding-top:4px; }
+.step-title { margin:0; color:var(--color-text); font-size:var(--text-sm); font-weight:var(--fw-semibold); }
+.step-text { color:var(--color-text-secondary); font-size:var(--text-sm); line-height:var(--leading-relaxed); }
+.step-image { display:block; max-width:min(100%,560px); max-height:360px; object-fit:contain; margin-top:var(--space-2); border:1px solid var(--color-border); border-radius:var(--radius-md); }
+.step-alert,.step-result { display:flex; align-items:flex-start; gap:var(--space-2); padding:var(--space-3); border-radius:var(--radius-md); font-size:var(--text-sm); line-height:var(--leading-relaxed); }
+.step-alert.tip { background:var(--color-info-soft); color:var(--color-info-strong); }
+.step-alert.warning { background:var(--color-danger-soft); color:var(--color-danger-strong); }
+.step-result { background:var(--color-success-soft); color:var(--color-success-strong); }
+.step-result>i { margin-top:3px; }
+.step-result p { margin:3px 0 0; }
+.specs-table,.aftercare-card { overflow:hidden; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); }
+.spec-row { display:flex; justify-content:space-between; gap:var(--space-4); padding:var(--space-3) var(--space-4); border-bottom:1px solid var(--color-border-light); font-size:var(--text-sm); }
+.spec-row:last-child { border-bottom:0; }
+.spec-row span { color:var(--color-text-secondary); }
+.spec-row strong { color:var(--color-text); text-align:right; overflow-wrap:anywhere; }
+.aftercare-card { padding:var(--space-4); color:var(--color-text-secondary); }
+.source-list { display:flex; flex-direction:column; gap:var(--space-2); margin:0; padding:0; list-style:none; }
+.source-list li { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-3); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface); font-size:var(--text-sm); }
+.source-list i { color:var(--color-brand); }
+.source-list a { color:var(--color-text); text-decoration:none; }
+.source-list a:hover { color:var(--color-brand); }
+@media (max-width:1100px) { .read-layout { grid-template-columns:minmax(0,1fr) 260px; gap:var(--space-4); } }
+@media (max-width:900px) {
+  .read-layout { grid-template-columns:minmax(0,1fr); }
+  .read-sidebar { order:-1; }
+  .sidebar-card--sticky { position:static; }
+  .toc-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:640px) {
+  .manual-topline { align-items:center; }
+  .manual-hero { padding:0; }
+  .manual-title { font-size:var(--text-2xl); }
+  .manual-desc { font-size:var(--text-sm); }
+  .manual-start-btn { width:100%; }
+  .tools-grid,.details-grid { grid-template-columns:minmax(0,1fr); }
+  .step-card { gap:var(--space-2); padding:var(--space-3); }
+  .step-card__rail { flex-basis:28px; }
+  .step-number { width:28px; height:28px; }
+  .toc-list { grid-template-columns:minmax(0,1fr); }
+  .spec-row { flex-direction:column; gap:4px; }
+  .spec-row strong { text-align:left; }
+}
 </style>
