@@ -168,7 +168,7 @@ watch(() => props.motorcycle.id, loadMaintenance)
             <dd><span class="color-swatch" :style="{ backgroundColor: motorcycle.color || 'transparent' }" :aria-label="motorcycle.color ? 'Цвет мотоцикла' : 'Цвет не указан'" /></dd>
           </div>
         </dl>
-      </div>
+      </section>
 
       <div class="overview-activity">
         <section class="activity-panel">
@@ -195,7 +195,7 @@ watch(() => props.motorcycle.id, loadMaintenance)
           </ul>
         </div>
 
-        <BaseCard padding="lg" class="activity-panel">
+        <section class="activity-panel">
           <header class="panel-header">
             <div class="panel-heading"><i class="fa-regular fa-clock" /><h2 class="panel-title">Последние работы</h2></div>
             <button type="button" class="panel-link" @click="emit('open-history')">Вся история <i class="fa-solid fa-arrow-right" /></button>
@@ -212,7 +212,7 @@ watch(() => props.motorcycle.id, loadMaintenance)
               <i class="fa-solid fa-chevron-right activity-chevron" />
             </li>
           </ul>
-        </div>
+        </section>
       </div>
     </div>
 
