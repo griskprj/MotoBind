@@ -114,34 +114,34 @@ watch(() => props.motorcycle.id, loadMaintenance)
       </div>
 
       <div class="stats-grid">
-        <BaseCard padding="md" class="stat-card">
+        <div class="stat-card">
           <span class="stat-icon"><i class="fa-solid fa-gauge-high" /></span>
           <div class="stat-copy">
             <strong>{{ formatNumber(currentMileage) }} км</strong>
             <span>Общий пробег</span>
           </div>
-        </BaseCard>
-        <BaseCard padding="md" class="stat-card">
+        </div>
+        <div class="stat-card">
           <span class="stat-icon"><i class="fa-regular fa-calendar-days" /></span>
           <div class="stat-copy">
             <strong>{{ loadingMaintenance ? '…' : nextMaintenanceText }}</strong>
             <span>Ближайшая работа</span>
           </div>
-        </BaseCard>
-        <BaseCard padding="md" class="stat-card">
+        </div>
+        <div class="stat-card">
           <span class="stat-icon"><i class="fa-solid fa-wrench" /></span>
           <div class="stat-copy">
             <strong>{{ loadingMaintenance ? '…' : overdueCount }}</strong>
             <span>Просроченных работ</span>
           </div>
-        </BaseCard>
-        <BaseCard padding="md" class="stat-card">
+        </div>
+        <div class="stat-card">
           <span class="stat-icon"><i class="fa-solid fa-wallet" /></span>
           <div class="stat-copy">
             <strong>{{ loadingMaintenance ? '…' : `${formatNumber(yearSpend)} ₽` }}</strong>
             <span>Расходы за год</span>
           </div>
-        </BaseCard>
+        </div>
       </div>
     </div>
 
@@ -154,7 +154,7 @@ watch(() => props.motorcycle.id, loadMaintenance)
     />
 
     <div class="overview-bottom">
-      <BaseCard padding="lg" class="info-panel">
+      <section class="info-panel">
         <h2 class="panel-title">О мотоцикле</h2>
         <dl class="specs-list">
           <div class="spec-row"><dt>Модель</dt><dd>{{ motorcycle.name }}</dd></div>
@@ -168,10 +168,10 @@ watch(() => props.motorcycle.id, loadMaintenance)
             <dd><span class="color-swatch" :style="{ backgroundColor: motorcycle.color || 'transparent' }" :aria-label="motorcycle.color ? 'Цвет мотоцикла' : 'Цвет не указан'" /></dd>
           </div>
         </dl>
-      </BaseCard>
+      </section>
 
       <div class="overview-activity">
-        <BaseCard padding="lg" class="activity-panel">
+        <section class="activity-panel">
           <header class="panel-header">
             <div class="panel-heading"><i class="fa-regular fa-calendar-days" /><h2 class="panel-title">Ближайшие работы</h2></div>
             <button type="button" class="panel-link" @click="emit('open-history')">Все задачи <i class="fa-solid fa-arrow-right" /></button>
@@ -193,9 +193,9 @@ watch(() => props.motorcycle.id, loadMaintenance)
               <i class="fa-solid fa-chevron-right activity-chevron" />
             </li>
           </ul>
-        </BaseCard>
+        </div>
 
-        <BaseCard padding="lg" class="activity-panel">
+        <section class="activity-panel">
           <header class="panel-header">
             <div class="panel-heading"><i class="fa-regular fa-clock" /><h2 class="panel-title">Последние работы</h2></div>
             <button type="button" class="panel-link" @click="emit('open-history')">Вся история <i class="fa-solid fa-arrow-right" /></button>
@@ -212,7 +212,7 @@ watch(() => props.motorcycle.id, loadMaintenance)
               <i class="fa-solid fa-chevron-right activity-chevron" />
             </li>
           </ul>
-        </BaseCard>
+        </section>
       </div>
     </div>
 
@@ -227,15 +227,20 @@ watch(() => props.motorcycle.id, loadMaintenance)
 .overview-top { display:grid; grid-template-columns:minmax(0, .95fr) minmax(0, 1.45fr); gap:var(--space-4); align-items:stretch; }
 .motorcycle-photo { position:relative; min-width:0; min-height:220px; overflow:hidden; border:1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--color-surface-secondary); }
 .motorcycle-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
-.stats-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
-.stat-card { display:flex; align-items:center; gap:var(--space-3); min-width:0; }
-.stat-icon { display:grid; place-items:center; width:60px; height:60px; flex:0 0 60px; border-radius:var(--radius-md); background:var(--color-surface-secondary); color:var(--color-brand); font-size:25px; }
+.stats-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0; align-content:center; border-top:1px solid var(--color-border); border-bottom:1px solid var(--color-border); }
+.stat-card { display:flex; align-items:center; gap:var(--space-3); min-width:0; padding:var(--space-4) var(--space-4); border-bottom:1px solid var(--color-border-light); }
+.stat-card:nth-child(odd) { border-right:1px solid var(--color-border-light); }
+.stat-card:nth-last-child(-n+2) { border-bottom:0; }
+.stat-card:nth-child(odd) { padding-left:0; }
+.stat-card:nth-child(even) { padding-right:0; }
+.stat-icon { display:grid; place-items:center; width:44px; height:44px; flex:0 0 44px; border-radius:var(--radius-sm); background:var(--color-surface-secondary); color:var(--color-text-secondary); font-size:19px; }
 .stat-copy { display:flex; min-width:0; flex-direction:column; gap:4px; }
 .stat-copy strong { overflow-wrap:anywhere; color:var(--color-text); font-size:var(--text-lg); font-weight:var(--fw-bold); line-height:1.2; }
 .stat-copy>span { color:var(--color-text-secondary); font-size:var(--text-sm); }
 
 .overview-bottom { display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.8fr); gap:var(--space-4); align-items:stretch; }
-.info-panel,.activity-panel { min-width:0; }
+.info-panel,.activity-panel { min-width:0; padding:0; background:transparent; border:0; border-radius:0; box-shadow:none; }
+.info-panel .panel-title { padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-light); }
 .panel-title { margin:0; color:var(--color-text); font-size:var(--text-lg); font-weight:var(--fw-semibold); }
 .specs-list { display:flex; flex-direction:column; margin:var(--space-3) 0 0; }
 .spec-row { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); min-height:38px; padding:var(--space-2) 0; border-bottom:1px solid var(--color-border-light); font-size:var(--text-sm); }
@@ -271,12 +276,14 @@ watch(() => props.motorcycle.id, loadMaintenance)
 @media(max-width:640px) {
   .overview { gap:var(--space-4); }
   .motorcycle-photo { min-height:0; aspect-ratio:1.65/1; }
-  .stats-grid { gap:var(--space-2); }
+  .stats-grid { gap:0; }
   .stat-card { gap:var(--space-2); padding:var(--space-3); }
-  .stat-icon { width:46px; height:46px; flex-basis:46px; font-size:20px; }
+  .stat-icon { width:40px; height:40px; flex-basis:40px; font-size:18px; }
+  .stat-card { padding:var(--space-3) var(--space-2); }
+  .stat-card:nth-child(odd) { padding-left:0; }
+  .stat-card:nth-child(even) { padding-right:0; }
   .stat-copy strong { font-size:var(--text-base); }
   .stat-copy>span { font-size:var(--text-xs); }
-  .info-panel,.activity-panel { padding:var(--space-4); }
   .activity-item { gap:var(--space-2); }
   .activity-icon { width:44px; height:44px; flex-basis:44px; }
   .activity-chevron { display:block; }
