@@ -276,7 +276,7 @@ watch(() => props.motorcycle.id, loadMaintenance)
 @media(max-width:640px) {
   .overview { gap:var(--space-4); }
   .motorcycle-photo { min-height:0; aspect-ratio:1.65/1; }
-  .stats-grid { gap:var(--space-2); }
+  .stats-grid { gap:0; }
   .stat-card { gap:var(--space-2); padding:var(--space-3); }
   .stat-icon { width:40px; height:40px; flex-basis:40px; font-size:18px; }
   .stat-card { padding:var(--space-3) var(--space-2); }
@@ -284,7 +284,6 @@ watch(() => props.motorcycle.id, loadMaintenance)
   .stat-card:nth-child(even) { padding-right:0; }
   .stat-copy strong { font-size:var(--text-base); }
   .stat-copy>span { font-size:var(--text-xs); }
-  .info-panel,.activity-panel { padding:var(--space-4); }
   .activity-item { gap:var(--space-2); }
   .activity-icon { width:44px; height:44px; flex-basis:44px; }
   .activity-chevron { display:block; }
