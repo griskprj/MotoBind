@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Maintenance, MaintenanceEvent, Motorcycle, MotorcycleComponent } from '~/types'
+import type { Maintenance, MaintenanceRecord, Motorcycle, MotorcycleComponent, MotorcycleHistoryResponse } from '~/types'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -12,61 +12,57 @@ const includeIdentifiers = ref(false)
 const { data: report, pending, error } = await useAsyncData(
   `garage-export-${motoId.value}`,
   async () => {
-    const [motorcycle, maintenance, firstEvents, componentResponse] = await Promise.all([
+    const [motorcycle, maintenance, history, maintenanceV2, componentResponse] = await Promise.all([
       api.motorcycle.get(motoId.value),
       api.maintenance.listByMotorcycle(motoId.value),
-      api.maintenance.events.list(motoId.value, { page: 1, per_page: 100 }),
+      api.maintenanceV2.history(motoId.value),
+      api.maintenanceV2.list(motoId.value),
       api.components.list(motoId.value),
     ])
-
-    const events: MaintenanceEvent[] = [...firstEvents.events]
-    for (let page = 2; page <= firstEvents.pages; page += 1) {
-      const nextPage = await api.maintenance.events.list(motoId.value, { page, per_page: 100 })
-      events.push(...nextPage.events)
-    }
 
     return {
       motorcycle: motorcycle as Motorcycle,
       maintenance: maintenance as Maintenance[],
-      events,
+      history: history as MotorcycleHistoryResponse,
+      maintenanceV2: maintenanceV2 as MaintenanceRecord[],
       components: componentResponse.components as MotorcycleComponent[],
     }
   },
 )
 
-const history = computed(() => {
-  if (!report.value) return []
+const historyItems = computed(() =>
+  (report.value?.history.items || []).map((item) => ({
+    key: item.id,
+    date: item.date || '',
+    mileage: item.mileage,
+    title: item.title,
+    category: '',
+    cost: item.total_cost || item.works.reduce((sum, work) => sum + (work.cost || 0), 0),
+    comment: item.comment,
+    works: item.works.map((work) => work.title || 'Работа без названия'),
+  })).sort((a, b) => b.date.localeCompare(a.date)),
+)
 
-  const oldRecords = report.value.maintenance
-    .filter((item) => item.status === 'completed')
+const planned = computed(() => [
+  ...(report.value?.maintenance || [])
+    .filter((item) => item.status === 'planned')
     .map((item) => ({
-      key: `maintenance-${item.id}`,
-      date: item.completed_date || '',
-      mileage: item.completed_mileage,
+      key: `legacy-${item.id}`,
       title: item.title,
       category: item.category,
-      cost: item.cost || 0,
-      works: [] as string[],
-    }))
-
-  const eventRecords = report.value.events.map((event) => ({
-    key: `event-${event.id}`,
-    date: event.date,
-    mileage: event.mileage,
-    title: 'Обслуживание',
-    category: '',
-    cost: event.total_cost || event.works.reduce((sum, work) => sum + (work.cost || 0), 0),
-    works: event.works.map((work) => work.title || 'Работа без названия'),
-  }))
-
-  return [...oldRecords, ...eventRecords].sort((a, b) => b.date.localeCompare(a.date))
-})
-
-const planned = computed(() =>
-  (report.value?.maintenance || [])
-    .filter((item) => item.status === 'planned')
-    .sort((a, b) => (a.planned_date || '').localeCompare(b.planned_date || '')),
-)
+      planned_date: item.planned_date,
+      planned_mileage: item.planned_mileage,
+    })),
+  ...(report.value?.maintenanceV2 || [])
+    .filter((item) => item.status === 'planned' || item.status === 'in_progress')
+    .map((item) => ({
+      key: `record-${item.id}`,
+      title: item.title,
+      category: '',
+      planned_date: item.planned_date,
+      planned_mileage: item.planned_mileage,
+    })),
+].sort((a, b) => (a.planned_date || '').localeCompare(b.planned_date || '')) )
 
 const activeComponents = computed(() =>
   (report.value?.components || []).filter((component) => component.is_active),
@@ -160,8 +156,8 @@ function printReport() {
 
         <section class="report-section">
           <h2>История обслуживания</h2>
-          <p v-if="!history.length" class="muted">Записей о выполненном обслуживании пока нет.</p>
-          <article v-for="item in history" :key="item.key" class="history-item">
+          <p v-if="!historyItems.length" class="muted">Записей о выполненном обслуживании пока нет.</p>
+          <article v-for="item in historyItems" :key="item.key" class="history-item">
             <div class="history-heading">
               <strong>{{ item.title }}</strong>
               <span>{{ formatDate(item.date) }}</span>
@@ -171,6 +167,7 @@ function printReport() {
               <span>Пробег: {{ formatMileage(item.mileage) }}</span>
               <span v-if="includeCosts">Стоимость: {{ formatCost(item.cost) }}</span>
             </div>
+            <p v-if="item.comment" class="history-comment">{{ item.comment }}</p>
             <ul v-if="item.works.length" class="work-list">
               <li v-for="(work, index) in item.works" :key="index">{{ work }}</li>
             </ul>
@@ -179,7 +176,7 @@ function printReport() {
 
         <section v-if="planned.length" class="report-section">
           <h2>Запланированное обслуживание</h2>
-          <article v-for="item in planned" :key="item.id" class="history-item">
+          <article v-for="item in planned" :key="item.key" class="history-item">
             <div class="history-heading">
               <strong>{{ item.title }}</strong>
               <span>{{ item.category }}</span>
@@ -196,7 +193,7 @@ function printReport() {
           <article v-for="component in activeComponents" :key="component.id" class="history-item component-item">
             <div class="history-heading">
               <strong>{{ component.name }}</strong>
-              <span>{{ conditionLabel(component.condition_rating) }}</span>
+              <span>{{ component.status || 'Добавлен в гараж' }}</span>
             </div>
             <div class="history-meta">
               <span v-if="component.manufacturer">Производитель: {{ component.manufacturer }}</span>
